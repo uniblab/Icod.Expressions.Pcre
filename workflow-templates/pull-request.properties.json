@@ -1,0 +1,11 @@
+{
+  "name": "Icod C# Pull Request Validation",
+  "description": "Run the standard Staging validation ladder for an Icod C#/.NET solution.",
+  "iconName": "octicon check-circle",
+  "categories": [
+    "C#"
+  ],
+  "filePatterns": [
+    ".*\\.slnx?$"
+  ]
+}
