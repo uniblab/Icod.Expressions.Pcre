@@ -2,85 +2,55 @@ param(
     [Parameter(Mandatory = $true)]
     [string]$ArtifactDirectory,
 
-    [ValidateSet('Debug', 'Staging', 'Release')]
-    [string]$Configuration = 'Release',
-
-    [string]$ExpectedVersion = '',
-
-    [switch]$AllowNoPackages,
-
-    [string]$GitHubOutputPath = ''
+    [string]$ExpectedVersion = ''
 )
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
-$repositoryRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
-Import-Module (Join-Path $PSScriptRoot 'RepositoryTools.psm1') -Force
-
-if (-not [System.IO.Path]::IsPathRooted($ArtifactDirectory)) {
-    $ArtifactDirectory = Join-Path $repositoryRoot $ArtifactDirectory
-}
-$ArtifactDirectory = [System.IO.Path]::GetFullPath($ArtifactDirectory)
-if (-not (Test-Path -LiteralPath $ArtifactDirectory -PathType Container)) {
-    throw "Artifact directory '$ArtifactDirectory' does not exist."
-}
-
-$packages = @(
-    Get-ChildItem -LiteralPath $ArtifactDirectory -Filter '*.nupkg' -File |
-        Where-Object { -not $_.Name.EndsWith('.symbols.nupkg', [System.StringComparison]::OrdinalIgnoreCase) } |
-        Sort-Object Name
-)
-
-if (-not [string]::IsNullOrWhiteSpace($ExpectedVersion)) {
-    $packages = @(
-        $packages |
-            Where-Object {
-                (Get-PackageMetadata -PackagePath $_.FullName).Version -eq $ExpectedVersion
-            }
-    )
-}
-
-if (0 -eq $packages.Count -and -not $AllowNoPackages) {
-    $suffix = if ([string]::IsNullOrWhiteSpace($ExpectedVersion)) { '' } else { " with version '$ExpectedVersion'" }
-    throw "No NuGet packages$suffix were found in '$ArtifactDirectory'."
+$packages = @(Get-ChildItem -LiteralPath $ArtifactDirectory -Filter '*.nupkg' -File)
+if ($packages.Count -ne 1) {
+    throw "Expected one NuGet package in '$ArtifactDirectory', found $($packages.Count)."
 }
 
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-foreach ($package in $packages) {
-    $metadata = Get-PackageMetadata -PackagePath $package.FullName
-    Write-Host "Verifying $($metadata.Id) $($metadata.Version): $($package.FullName)"
-
-    $archive = [System.IO.Compression.ZipFile]::OpenRead($package.FullName)
-    try {
-        if (0 -eq $archive.Entries.Count) {
-            throw "Package '$($package.FullName)' is empty."
-        }
-
-        if (-not [string]::IsNullOrWhiteSpace($metadata.Readme)) {
-            $readmeEntry = $archive.Entries |
-                Where-Object { $_.FullName -eq $metadata.Readme } |
-                Select-Object -First 1
-            if ($null -eq $readmeEntry) {
-                throw "Package '$($package.FullName)' declares missing readme '$($metadata.Readme)'."
-            }
-        }
-
-        $toolSettings = @(
-            $archive.Entries |
-                Where-Object { $_.FullName.EndsWith('/DotnetToolSettings.xml', [System.StringComparison]::OrdinalIgnoreCase) }
-        )
-        if (1 -lt $toolSettings.Count) {
-            throw "Package '$($package.FullName)' contains multiple DotnetToolSettings.xml files."
-        }
-    } finally {
-        $archive.Dispose()
+$archive = [System.IO.Compression.ZipFile]::OpenRead($packages[0].FullName)
+try {
+    $id = 'Icod.Expressions.Pcre'
+    $nuspec = $archive.GetEntry("$id.nuspec")
+    if ($null -eq $nuspec) {
+        throw "Missing $id.nuspec."
     }
-}
 
-if (-not [string]::IsNullOrWhiteSpace($GitHubOutputPath)) {
-    "package_count=$($packages.Count)" >> $GitHubOutputPath
-    "has_packages=$((0 -lt $packages.Count).ToString().ToLowerInvariant())" >> $GitHubOutputPath
-}
+    $reader = [System.IO.StreamReader]::new($nuspec.Open())
+    try {
+        [xml]$manifest = $reader.ReadToEnd()
+    } finally {
+        $reader.Dispose()
+    }
 
-Write-Host "Exact package verification completed successfully for $($packages.Count) package(s) ($Configuration)."
+    $metadata = $manifest.package.metadata
+    if ($metadata.id -cne $id) {
+        throw "Expected package '$id', found '$($metadata.id)'."
+    }
+    if ($ExpectedVersion -and $metadata.version -cne $ExpectedVersion) {
+        throw "Release tag expects '$ExpectedVersion', found '$($metadata.version)'."
+    }
+    if ($metadata.license.type -cne 'expression' -or $metadata.license.InnerText -cne 'LGPL-3.0-or-later') {
+        throw 'Expected the LGPL-3.0-or-later license expression.'
+    }
+    if ($metadata.readme -cne 'README.md') {
+        throw 'The package must declare README.md.'
+    }
+
+    foreach ($path in @("lib/net8.0/$id.dll", 'README.md', 'LICENSE')) {
+        $entry = $archive.GetEntry($path)
+        if ($null -eq $entry -or $entry.Length -eq 0) {
+            throw "Missing or empty package entry '$path'."
+        }
+    }
+
+    Write-Host "Verified $id $($metadata.version) in $($packages[0].Name)."
+} finally {
+    $archive.Dispose()
+}

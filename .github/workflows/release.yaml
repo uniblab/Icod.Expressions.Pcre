@@ -14,39 +14,18 @@ permissions:
 
 env:
   DOTNET_VERSION: 10.0.x
-  CONFIGURATION: Release
-  RELEASE_DIRECTORY: artifacts/release
-  SELECTED_PACKAGE_DIRECTORY: artifacts/release-packages
   PACKAGE_ARTIFACT: nuget-packages
 
 jobs:
-  metadata:
+  package:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
       prerelease: ${{ steps.version.outputs.prerelease }}
-      solution_path: ${{ steps.repository.outputs.solution_path }}
-      has_executables: ${{ steps.repository.outputs.has_executables }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: ${{ env.DOTNET_VERSION }}
-      - id: repository
-        name: Discover .NET repository
-        shell: pwsh
-        run: >-
-          ./packaging/Get-RepositoryMetadata.ps1
-          -Configuration '${{ env.CONFIGURATION }}'
-          -GitHubOutputPath $env:GITHUB_OUTPUT
-      - name: Require solution
-        shell: pwsh
-        run: |
-          if ('true' -ne '${{ steps.repository.outputs.has_solution }}') {
-              throw 'A tagged release requires exactly one root .sln or .slnx file.'
-          }
       - name: Require tagged commit on default branch
         shell: pwsh
         env:
@@ -62,7 +41,7 @@ jobs:
         shell: pwsh
         run: |
           $tag = $env:GITHUB_REF_NAME
-          if ($tag -notmatch '^v(?<version>[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z][0-9A-Za-z.-]*)?)$') {
+          if ($tag -cnotmatch '^v(?<version>[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z][0-9A-Za-z.-]*)?)$') {
               throw "Release tag '$tag' is not a supported v<semver> tag."
           }
 
@@ -70,114 +49,37 @@ jobs:
           "version=$version" >> $env:GITHUB_OUTPUT
           "prerelease=$($version.Contains('-').ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
 
-  package:
-    needs: metadata
-    runs-on: ubuntu-latest
-    outputs:
-      has_packages: ${{ steps.select.outputs.has_packages }}
-      package_count: ${{ steps.select.outputs.package_count }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: ${{ env.DOTNET_VERSION }}
-      - name: Restore
-        run: dotnet restore '${{ needs.metadata.outputs.solution_path }}'
-      - name: Build Release package inputs
-        run: >-
-          dotnet build '${{ needs.metadata.outputs.solution_path }}'
-          -c ${{ env.CONFIGURATION }}
-          --no-restore
-          -p:ContinuousIntegrationBuild=true
-      - name: Pack release candidates
-        run: >-
-          dotnet pack '${{ needs.metadata.outputs.solution_path }}'
-          -c ${{ env.CONFIGURATION }}
-          --no-build
-          --no-restore
-          -o ${{ env.RELEASE_DIRECTORY }}
-          -p:ContinuousIntegrationBuild=true
-      - id: select
-        name: Select packages matching tag version
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - name: Build, test, pack and verify the tagged version
         shell: pwsh
         run: >-
-          ./packaging/SelectReleasePackages.ps1
-          -SourceDirectory '${{ env.RELEASE_DIRECTORY }}'
-          -DestinationDirectory '${{ env.SELECTED_PACKAGE_DIRECTORY }}'
-          -ExpectedVersion '${{ needs.metadata.outputs.version }}'
-          -GitHubOutputPath $env:GITHUB_OUTPUT
-      - name: Verify exact release package artifacts
-        if: steps.select.outputs.has_packages == 'true'
-        shell: pwsh
-        run: >-
-          ./packaging/VerifyPackageArtifact.ps1
-          -ArtifactDirectory '${{ env.SELECTED_PACKAGE_DIRECTORY }}'
-          -Configuration '${{ env.CONFIGURATION }}'
-          -ExpectedVersion '${{ needs.metadata.outputs.version }}'
-      - name: Upload release packages
-        if: steps.select.outputs.has_packages == 'true'
-        uses: actions/upload-artifact@v4
+          ./packaging/Invoke-Build.ps1
+          -Configuration Release
+          -ExpectedVersion '${{ steps.version.outputs.version }}'
+      - name: Upload verified package
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ env.PACKAGE_ARTIFACT }}
-          path: ${{ env.SELECTED_PACKAGE_DIRECTORY }}/*.nupkg
-          if-no-files-found: error
-          retention-days: 7
-
-  archives:
-    needs: metadata
-    if: needs.metadata.outputs.has_executables == 'true'
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            rid: win-x64
-          - os: windows-11-arm
-            rid: win-arm64
-          - os: ubuntu-24.04
-            rid: linux-x64
-          - os: ubuntu-24.04-arm
-            rid: linux-arm64
-          - os: macos-15-intel
-            rid: osx-x64
-          - os: macos-15
-            rid: osx-arm64
-    name: ${{ matrix.rid }}
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: ${{ env.DOTNET_VERSION }}
-      - name: Build release archive
-        shell: pwsh
-        run: >-
-          ./packaging/BuildReleaseArchive.ps1
-          -Configuration '${{ env.CONFIGURATION }}'
-          -RuntimeIdentifier '${{ matrix.rid }}'
-          -Version '${{ needs.metadata.outputs.version }}'
-          -ArchiveBaseName '${{ github.event.repository.name }}'
-      - name: Upload release archive
-        uses: actions/upload-artifact@v4
-        with:
-          name: release-archive-${{ matrix.rid }}
-          path: ${{ env.RELEASE_DIRECTORY }}/${{ github.event.repository.name }}-${{ needs.metadata.outputs.version }}-${{ matrix.rid }}.zip
+          path: artifacts/Release/*.nupkg
           if-no-files-found: error
           retention-days: 7
 
   publish-nuget:
-    needs: [metadata, package]
-    if: needs.package.outputs.has_packages == 'true'
+    needs: package
     runs-on: ubuntu-latest
     environment: Release
     permissions:
       contents: read
       id-token: write
     steps:
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: ${{ env.PACKAGE_ARTIFACT }}
           path: artifacts/package
@@ -203,17 +105,16 @@ jobs:
           }
 
   publish-github-packages:
-    needs: [metadata, package]
-    if: needs.package.outputs.has_packages == 'true'
+    needs: package
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
     steps:
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: ${{ env.PACKAGE_ARTIFACT }}
           path: artifacts/package
@@ -236,31 +137,16 @@ jobs:
           }
 
   github-release:
-    needs: [metadata, package, archives, publish-nuget, publish-github-packages]
-    if: >-
-      always() &&
-      needs.metadata.result == 'success' &&
-      needs.package.result == 'success' &&
-      (needs.archives.result == 'success' || needs.archives.result == 'skipped') &&
-      (needs.publish-nuget.result == 'success' || needs.publish-nuget.result == 'skipped') &&
-      (needs.publish-github-packages.result == 'success' || needs.publish-github-packages.result == 'skipped')
+    needs: [package, publish-nuget, publish-github-packages]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - name: Download NuGet packages
-        if: needs.package.outputs.has_packages == 'true'
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: ${{ env.PACKAGE_ARTIFACT }}
           path: artifacts/release-assets
-      - name: Download executable archives
-        if: needs.metadata.outputs.has_executables == 'true'
-        uses: actions/download-artifact@v4
-        with:
-          pattern: release-archive-*
-          path: artifacts/release-assets
-          merge-multiple: true
       - name: Create checksums
         shell: pwsh
         run: |
@@ -268,11 +154,11 @@ jobs:
           New-Item -ItemType Directory -Path $assetDirectory -Force | Out-Null
           $files = @(
               Get-ChildItem -LiteralPath $assetDirectory -File |
-                  Where-Object { $_.Extension -in @('.zip', '.nupkg') } |
+                  Where-Object { $_.Extension -eq '.nupkg' } |
                   Sort-Object Name
           )
           if (0 -eq $files.Count) {
-              throw 'The release contains neither NuGet packages nor executable archives.'
+              throw 'The release contains no NuGet package.'
           }
 
           $lines = foreach ($file in $files) {
@@ -291,7 +177,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           $tag = $env:GITHUB_REF_NAME
-          $version = '${{ needs.metadata.outputs.version }}'
+          $version = '${{ needs.package.outputs.version }}'
           $assetDirectory = [System.IO.Path]::GetFullPath('artifacts/release-assets')
           $assets = @(
               Get-ChildItem -LiteralPath $assetDirectory -File |
@@ -305,7 +191,7 @@ jobs:
               '--title', "${{ github.event.repository.name }} $version",
               '--generate-notes'
           )
-          if ('true' -eq '${{ needs.metadata.outputs.prerelease }}') {
+          if ('true' -eq '${{ needs.package.outputs.prerelease }}') {
               $arguments += '--prerelease'
               $arguments += '--latest=false'
           }
