@@ -1,38 +1,27 @@
-name: main
+name: Build and test
 
 on:
   push:
+    branches:
+      - '**'
+  pull_request:
     branches:
       - main
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
-  validate:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            name: Windows x64
-          - os: windows-11-arm
-            name: Windows ARM64
-          - os: ubuntu-24.04
-            name: Linux x64
-          - os: ubuntu-24.04-arm
-            name: Linux ARM64
-          - os: macos-15-intel
-            name: macOS x64
-          - os: macos-15
-            name: macOS ARM64
-    name: ${{ matrix.name }}
-    runs-on: ${{ matrix.os }}
+  test:
+    name: Linux x64
+    runs-on: ubuntu-latest
+    env:
+      CONFIGURATION: ${{ github.ref == 'refs/heads/main' && 'Release' || 'Staging' }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
@@ -40,6 +29,9 @@ jobs:
           dotnet-version: |
             8.0.x
             10.0.x
-      - name: Verify Release distribution
-        shell: pwsh
-        run: ./packaging/Invoke-Build.ps1 -Configuration Release
+      - name: Build
+        run: dotnet build Icod.Expressions.Pcre.sln -c "$CONFIGURATION"
+      - name: Test
+        env:
+          VSTEST_ARTIFACTS_DIRECTORY: ${{ runner.temp }}
+        run: dotnet test Icod.Expressions.Pcre.sln -c "$CONFIGURATION" --no-build

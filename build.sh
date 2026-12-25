@@ -1,7 +1,5 @@
 #!/usr/bin/env sh
 set -eu
 
-section=${1-all}
-pwsh -NoLogo -NoProfile -File ./packaging/Invoke-Build.ps1 \
-    -Section "$section" \
-    -Configuration Debug
+cd "$(dirname "$0")"
+pwsh -NoLogo -NoProfile -File ./build.ps1 -Section "${1-all}"
