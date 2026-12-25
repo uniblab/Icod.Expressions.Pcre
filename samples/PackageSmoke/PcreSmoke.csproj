@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<AssemblyName>Icod.Expressions.Pcre.Smoke</AssemblyName>
+		<IsPackable>false</IsPackable>
+	</PropertyGroup>
+	<ItemGroup>
+		<ProjectReference Include="../../Icod.Expressions.Pcre.csproj" />
+	</ItemGroup>
+</Project>
