@@ -1,0 +1,4 @@
+*.sh text eol=lf
+tests/Pcre/PcreScriptPropertyFixtureData.cs text eol=lf
+tests/Pcre/PcreBinaryPropertyFixtureData.cs text eol=lf
+tests/Pcre/PcreGraphemeFixtureData.cs text eol=lf

@@ -6,7 +6,31 @@
 	<ItemGroup>
 		<ProjectReference Include="../Icod.Expressions.Pcre.csproj" />
 		<PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+		<PackageReference Include="PCRE.NET" Version="1.6.0" PrivateAssets="all" />
 		<PackageReference Include="xunit" Version="2.9.2" />
 		<PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" PrivateAssets="all" />
+	</ItemGroup>
+	<ItemGroup>
+		<Compile Include="../samples/PackageSmoke/Pcre*.cs" Link="PackageSmoke/%(Filename)%(Extension)" />
+		<EmbeddedResource Include="Pcre/Native/cut-mark-partial.queries" LogicalName="Icod.Expressions.Tests.Pcre.CutMarkQueries" />
+		<EmbeddedResource Include="Pcre/Native/cut-mark-partial.txt" LogicalName="Icod.Expressions.Tests.Pcre.CutMarkProtocols" />
+		<EmbeddedResource Include="Pcre/Native/terminal-script-partial.queries" LogicalName="Icod.Expressions.Tests.Pcre.TerminalScriptQueries" />
+		<EmbeddedResource Include="Pcre/Native/terminal-script-partial.txt" LogicalName="Icod.Expressions.Tests.Pcre.TerminalScriptProtocols" />
+		<EmbeddedResource Include="Pcre/Native/condition-partial.queries" LogicalName="Icod.Expressions.Tests.Pcre.ConditionQueries" />
+		<EmbeddedResource Include="Pcre/Native/condition-partial.txt" LogicalName="Icod.Expressions.Tests.Pcre.ConditionProtocols" />
+		<EmbeddedResource Include="Pcre/Native/reference-call-partial.queries" LogicalName="Icod.Expressions.Tests.Pcre.ReferenceCallQueries" />
+		<EmbeddedResource Include="Pcre/Native/reference-call-partial.txt" LogicalName="Icod.Expressions.Tests.Pcre.ReferenceCallProtocols" />
+		<EmbeddedResource Include="Pcre/Native/wider-assertion-partial.queries" LogicalName="Icod.Expressions.Tests.Pcre.WiderAssertionQueries" />
+		<EmbeddedResource Include="Pcre/Native/wider-assertion-partial.txt" LogicalName="Icod.Expressions.Tests.Pcre.WiderAssertionProtocols" />
+		<EmbeddedResource Include="Pcre/Native/assertion-partial.queries" LogicalName="Icod.Expressions.Tests.Pcre.AssertionQueries" />
+		<EmbeddedResource Include="Pcre/Native/assertion-partial.txt" LogicalName="Icod.Expressions.Tests.Pcre.AssertionProtocols" />
+		<EmbeddedResource Include="Pcre/Native/anchor-boundary-partial.queries" LogicalName="Icod.Expressions.Tests.Pcre.AnchorBoundaryQueries" />
+		<EmbeddedResource Include="Pcre/Native/anchor-boundary-partial.txt" LogicalName="Icod.Expressions.Tests.Pcre.AnchorBoundaryProtocols" />
+		<EmbeddedResource Include="Pcre/Native/atomic-cluster-partial.queries" LogicalName="Icod.Expressions.Tests.Pcre.AtomicClusterQueries" />
+		<EmbeddedResource Include="Pcre/Native/atomic-cluster-partial.txt" LogicalName="Icod.Expressions.Tests.Pcre.AtomicClusterProtocols" />
+		<EmbeddedResource Include="Pcre/Native/partial-contract.txt" LogicalName="Icod.Expressions.Tests.Pcre.PartialProtocols" />
+		<EmbeddedResource Include="Pcre/Native/partial-contract.json" LogicalName="Icod.Expressions.Tests.Pcre.PartialManifest" />
+		<EmbeddedResource Include="Pcre/Native/partial-oracle.c" LogicalName="Icod.Expressions.Tests.Pcre.PartialOracle" />
+		<EmbeddedResource Include="../doc/PCRE-SUPPORTED-PROFILES.json" LogicalName="Icod.Expressions.Tests.Pcre.SupportedProfiles.json" />
 	</ItemGroup>
 </Project>

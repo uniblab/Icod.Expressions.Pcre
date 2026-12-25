@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<IsPackable>false</IsPackable>
+		<AssemblyName>Icod.Expressions.PcreWorkloadComparison</AssemblyName>
+	</PropertyGroup>
+	<ItemGroup>
+		<ProjectReference Include="../../Icod.Expressions.Pcre.csproj" />
+		<PackageReference Include="PCRE.NET" Version="1.6.0" />
+	</ItemGroup>
+</Project>
