@@ -4,5 +4,5 @@ setlocal
 set "SECTION=%~1"
 if "%SECTION%"=="" set "SECTION=all"
 
-powershell -NoLogo -NoProfile -ExecutionPolicy Bypass -File packaging\Invoke-Build.ps1 -Section "%SECTION%" -Configuration Debug
+powershell -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%~dp0build.ps1" -Section "%SECTION%"
 exit /b %errorlevel%

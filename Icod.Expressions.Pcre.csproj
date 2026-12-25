@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<Authors>Timothy J. Bruce</Authors>
+		<Description>Managed Perl-compatible regular expressions for .NET.</Description>
+		<IsPackable>false</IsPackable>
+		<EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+	</PropertyGroup>
+	<ItemGroup>
+		<Compile Include="src/**/*.cs" />
+	</ItemGroup>
+</Project>
