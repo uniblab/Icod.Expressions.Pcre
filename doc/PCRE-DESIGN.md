@@ -1,6 +1,8 @@
 # In-house PCRE design for the Grep migration
 
-**Status:** proposed, tracked by [issue #7](https://github.com/uniblab/Icod.Expressions/issues/7). The existing `Icod.Expressions` GNU BRE/ERE alpha and Grep's PCRE.NET path remain production implementations during this work.
+This proposal records the original design for the [Grep migration](https://github.com/uniblab/Icod.Expressions/issues/7).
+The engine has since moved into this repository. Use the [standalone audit](PCRE-STANDALONE-AUDIT.md)
+for implemented behavior and the [roadmap](PCRE-ROADMAP-STATUS.md) for current priorities.
 
 ## Intent and constraints
 

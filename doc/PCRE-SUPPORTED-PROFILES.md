@@ -2,7 +2,7 @@
 
 ## Reviewed scope
 
-This revision freezes the internal complete-match profile after
+The standalone engine retains the internal complete-match profile frozen after
 [#403](https://github.com/uniblab/Icod.Expressions/pull/403), merge
 `ae0afd52692015dacfe810a5b02183c31ef91580`.
 The machine-readable [profile manifest](PCRE-SUPPORTED-PROFILES.json) pins 158
@@ -45,7 +45,7 @@ valid common scalars and an independent coordinate map.
 | ASCII policies | The six ASCII representatives use actual classes under caller UCP and distinguish the non-ASCII scalar from its ASCII follower. Five Unicode controls and an option-reset retention control pin the converse behavior. Native (?^) retains the ASCII restriction in the reviewed reset fixture. [Exact original-unit expectations](../tests/Pcre/PcreSupportedProfileTests.cs) |
 | UTF validation | Effective strict mode validates the whole pattern. Strict UTF8 validates the whole visible subject; strict UTF16 validates the suffix from the requested start, extended left by compiled lookbehind/boundary requirements. Word interpreter reverse reads respect that validation window. Existing width-specific malformed-input and start-search fixtures remain authoritative. [Word starts](../src/Pcre/PcreCompiledWordPattern.cs) · [Byte validation](../src/Pcre/PcreByteMatcher.cs) |
 | Resources | Deterministic managed work defaults to 1,000,000 and must be positive. Exact budgets, exhaustion, cancellation, interruption and reuse retain their tests. Cancellation propagates OperationCanceledException. Native match/depth/heap counters are separate contracts. [Resource record](PCRE-RESOURCE-ERROR-CONTRACT.md) |
-| Ownership | Compilation owns retained source/settings metadata. Matching reads the original visible subject. Results retain owned capture/name/mark metadata through later calls. Immutable compiled patterns support concurrent calls with stable caller input and appropriate observer synchronization. [Package controls](../samples/PackageSmoke/README.md) |
+| Ownership | Compilation owns retained source/settings metadata. Matching reads the original visible subject. Results retain owned capture/name/mark metadata through later calls. Immutable compiled patterns support concurrent calls with stable caller input and appropriate observer synchronization. [Project smoke checks](../samples/PackageSmoke/README.md) |
 
 The shared parser retains its reviewed 256 nesting/capture/repeat-mark bounds.
 The byte caller's pattern-length limit defaults to null and variable-lookbehind
@@ -68,7 +68,7 @@ shapes have explicit deferred representatives.
 | Compiled EndAnchored dot-star/ACCEPT | Cross-host inference remains gated; qualified explicit disabling/interpreter policies remain available. | Preserve reduced Windows native JIT disagreements and establish cross-host behavior. |
 | Native limits / callbacks | LIMIT_MATCH/DEPTH/HEAP, NO_UTF_CHECK and callback execution remain separate decisions. | Native counters and callback effects need their own API, resource and cancellation contracts. |
 | Wider lowering / optimizer parity | Existing admission bounds and #100/#102 qualifications remain. | Reduced native failures, original-coordinate fixtures and controlled-host evidence. |
-| Partial / iteration / substitution | v1 operations contain only complete-single-match. | Native partial contracts plus internal literal/finite-regex/ordinary-repeat execution are qualified; wider regex propagation, empty-match retry/progress and bounded replacement output remain. |
+| Partial / iteration / substitution | The manifest covers complete single search. | The [separate partial operation](PCRE-STANDALONE-AUDIT.md#partial-searches) supports a bounded subset in four modes. Iteration and substitution remain open. |
 
 ## Enforcement and revision
 
@@ -77,10 +77,9 @@ compilation success. The existing admission suite compares every source row
 in all four modes to its native width on supplied, empty and prefixed subjects.
 The profile suite pins metadata/counts, original-unit ASCII outcomes and
 SHA256 fingerprints of both catalogs. Existing reflection checks prevent a
-caller member from escaping the inventory. Existing CI compares the compiled
-[internal API snapshot](PCRE-INTERNAL-API.txt), now extended to 25 types for literal partial execution and including both widths,
-option defaults, diagnostics, nullable declarations, marks and word callable
-methods. Previous byte/shared declarations and defaults are retained.
+caller member from escaping the inventory. The [internal API snapshot](PCRE-INTERNAL-API.txt) covers 25 selected types,
+including partial operations. The [audit commands](PCRE-STANDALONE-AUDIT.md#repeat-the-checks)
+compare the built declarations, nullability and option defaults.
 
 Canonical fingerprints use catalog order, fields separated by |, rows by LF,
 and one final LF, then SHA256 over UTF8. Source fields are Id, Family, Pattern,
@@ -90,27 +89,20 @@ Caller fields are ByteMember, WordMember, Evidence and Note. Updating the
 profile requires explicit revision review, updated fixtures/evidence and
 reviewed fingerprints/counts. CI never regenerates accepted expectations.
 
-PR validation builds/tests only net8.0 on Linux x64 with pinned Ubuntu 24.04.
-The full result contract, frozen extraction subset, all 41 package records
-and 347 word protocols remain required. Main/release retain the broader
-matrix; post-merge compatibility validates frozen/old-client behavior.
+The [standalone workflow](../.github/workflows/main.yaml) builds and tests
+`net8.0` on Ubuntu x64. The [smoke consumer](../samples/PackageSmoke/README.md)
+checks 49 result records against the library project in a separate command.
 
 ## Public delivery exit criteria
 
-The profile is internal. Public PCRE delivery must satisfy these gates:
+The profile version identifies a set of internal behaviors. The
+[delivery sequence](PCRE-ROADMAP-STATUS.md#sequence-toward-10) tracks the
+work toward a public release.
 
-| Gate | Required result | Current state |
-|---|---|---|
-| Profile and declarations | Reviewed supported/deferred/rejected decisions and stable original-input/diagnostic/resource contracts for both widths. | v1 complete-match baseline frozen here. |
-| Remaining operations | Soft/hard partial outcomes and offsets, deterministic iteration including empty retries, and numbered/named substitution with bounded output. Complete-only behavior stays covered. | Literal, finite-regex and ordinary atom/repeat partial execution qualified internally; wider partial propagation and remaining P13–P16 work are open. |
-| Public API | Reviewed byte and string/word factories, options, result/diagnostic types, names and ownership; no public dependency on parser/VM internals or test-only work observers. Snapshot public signatures and cancellation semantics. | Open P18; internal snapshots are evidence for this design. |
-| Ordinary package clients | Compile and run byte and string clients using only published candidate APIs, without InternalsVisibleTo. Preserve authoritative slices, owned results, limits and all four modes. | Existing friend-assembly probes remain internal evidence. |
-| Foundation / compatibility | Strict BRE/ERE and composable GNU profiles have independent standards/Gnulib fixtures. Preserve inherited namespaces, A05 outcomes and old-client type identities. | Open N00–N05 and E03/E04. |
-| Hardening / performance | Bounded differential/reducer corpus; malformed-input and hostile resource checks; reproducible allocations/timings on controlled hosts; complete broader main/release matrix and candidate pack verification. | Existing probes are a baseline; release qualification remains open. |
-| Consumer migration | Validate ProcPs and DiffUtils, then CoreUtils and LineEditor. Migrate Grep last after command-level -P, performance and six-RID archives pass. Retire CommandFramework's production copy after known migrations pass. | Separate implementation/review milestones. |
-
-The [native partial contract](PCRE-NATIVE-PARTIAL-CONTRACT.md) and
-[literal partial extension](PCRE-LITERAL-PARTIAL.md) now supply reference and
-bounded runtime evidence, now extended by [finite-regex propagation](PCRE-REGEX-PARTIAL.md). The v1 complete-match manifest remains fixed;
-original declarations/defaults are retained within the reviewed 25-type
-internal snapshot. The [atom/repeat extension](PCRE-ATOM-REPEAT-PARTIAL.md) now qualifies that next layer. Next: atomic/possessive and newline/grapheme partial execution before the remaining operation/API gates.
+| Area | Evidence still needed |
+|---|---|
+| Operations | Document which partial calls are supported and test the remaining diagnostics. Verify empty-match progress and bounded numbered and named substitution. |
+| Hardening | Expand differential tests and retain reduced failures. Check limits, cancellation, reuse and allocations on hostile inputs. Record performance on controlled hosts. |
+| Public API | Specify input widths, original offsets, capture and name ownership, flags, limits and diagnostics. Review public declarations independently of internal snapshots. |
+| Delivery | Install a candidate in clean clients without internal access. Exercise all declared targets and verify package contents and release automation. |
+| Grep | Validate `-P` behavior, workload performance and target archives before migrating the command. The [POSIX/GNU release](https://github.com/uniblab/Icod.Expressions/releases/tag/v1.0.0) has its own compatibility policy. |

@@ -1,51 +1,112 @@
-# PCRE roadmap status
+# PCRE development roadmap
 
-## Current implementation plan
+The next priority is partial matching for **repeated extended character classes**.
+The [standalone audit](PCRE-STANDALONE-AUDIT.md) records what compiled and
+ran at [`e008a1f`](https://github.com/uniblab/Icod.Expressions.Pcre/commit/e008a1f4fbe098dcef7c8997fb4233af775f5acc).
+The [complete-match profile](PCRE-SUPPORTED-PROFILES.md) defines the current
+internal compatibility baseline.
 
-The Revision 4 stocktake used `deddee7`, the merge of [#371](https://github.com/uniblab/Icod.Expressions/pull/371). The plan below includes subsequent native 16-bit match-start reset, package delivery, newline conventions, graphemes, script runs, extended-class algebra and source global policies.
-Revision 4 calls for one library with distinct match selection rules and two native PCRE widths. The public GNU providers already search strings and bytes and select the leftmost-longest match. The internal PCRE engines search in alternative order and return the first successful path. The terminal-control and script-run partial operation was reviewed and merged in #416. Remaining partial admission gates are explicitly retained for the next alpha. The next checkpoint is **exact-commit qualification of 0.1.0-alpha.2**, followed by remaining gate studies and iteration. The larger milestone is that a package consumer can run the same supported expression on bytes and on a .NET string and get the right captures in each input’s own coordinates.
+## Scope and priorities
 
-PR validation now uses the full .NET 8 suite on Linux x64, including the
-347-protocol word package gate and the separate 136-protocol literal partial and 192-protocol regex partial gates and separate 256-protocol atom/repeat, atomic/cluster, anchor/boundary, ordinary assertion and wider assertion partial gates and separate 320-protocol reference/call, condition, cut/mark and terminal/script partial gates (49 required PCRE records). Main/release retain the broader build and
-runtime matrix; frozen comparison and old-client probes run in post-merge
-compatibility CI. Historical six-host PR evidence below describes its original
-revision. [Current CI policy](https://github.com/uniblab/Icod.Expressions/blob/63c417e5ccd4fe93b8563253d304b9df770b8a85/doc/CI-PR-NET8-LINUX.md)
+[Icod.Expressions 1.0.0](https://github.com/uniblab/Icod.Expressions/releases/tag/v1.0.0)
+ships POSIX and GNU BRE/ERE. This repository owns the managed PCRE engine,
+including its ordered backtracking, captures and first-success selection.
+The extraction is complete. Work on PCRE can proceed independently of
+downstream upgrades to the POSIX/GNU package.
 
-### What works at this revision
+Prioritize raw bytes and UTF-8 for initial releases, especially the
+requirements of [Grep `-P`](https://github.com/uniblab/Icod.Expressions/issues/7).
+Keep the existing raw 16-bit and UTF-16 paths under test at each step.
+Publishing a particular mode requires a documented public contract for it.
+Additional input widths and a managed JIT are outside the current plan.
+References to JIT below describe the pinned native comparison engine.
 
-| Area | Implemented and verified | What still needs a decision or implementation |
+## Next pull request
+
+**Test repeated extended classes in both partial modes.**
+The [four examples](PCRE-STANDALONE-AUDIT.md#first-reproducible-limitation)
+separate a repeated class expression from an ordinary class repeat. Complete
+matching already handles the examples. The shared
+[admission check](../src/Pcre/PcrePartialAdmission.cs) currently declines a
+partial plan even when an enclosing group carries the quantifier.
+
+1. Record independent [native results](../tests/Pcre/Native/partial-contract.md)
+   for direct and grouped repeats in all four modes. Compare complete, Soft
+   and Hard calls, and distinguish interpreter from JIT results. Include
+   truncated input, empty input, nonzero starts and a complete alternative
+   after a possible partial.
+2. Compare Perl-style class expressions with the alternate class syntax.
+   Include greedy, lazy, bounded and unbounded forms, an unquantified
+   control, an ordinary repeated class and an expression that covers
+   every unit. Check how simplification affects the end-of-input decision.
+3. Extend [the regression suite](../tests/Pcre/PcreAtomRepeatPartialTests.cs)
+   before changing admission. Check the [byte program](../src/Pcre/PcreByteCompiler.cs)
+   and [word lowering](../src/Pcre/PcreWordPartialLowering.cs) independently.
+   Admit only the forms whose outcomes are established. Keep explicit
+   `UnsupportedMatchMode` tests for the rest.
+
+For each case, check the result kind and the original-unit range. Compare
+captures and marks on success and exact diagnostics on failure. Test
+malformed input, cancellation, work exhaustion and reuse. Preserve complete
+search behavior and the existing raw bounded wildcard restrictions. Record
+unresolved native differences separately from managed defects.
+
+## Sequence toward 1.0
+
+The P numbers refer to the original development plan. Each step below
+describes the evidence needed to finish it. The release scope stays open
+until the public API and package have been exercised by independent clients.
+
+| Order | Work | Exit criteria |
 |---|---|---|
-| Extraction and public providers (A00–E04) | E02 reproduced 35 source blobs, 214 focused cases and a 44-case result corpus. A scratch bridge exercised 26 forwarded type identities and 725 consumer cases. | The accepted freeze covers the audited cases. Production migration of the five consumers and retirement of the CommandFramework copy are separate milestones. [E02 review](https://github.com/uniblab/Icod.Expressions/blob/63c417e5ccd4fe93b8563253d304b9df770b8a85/doc/E02-Final-Parity-Review.md) · [E03 bridge](https://github.com/uniblab/Icod.Expressions/blob/63c417e5ccd4fe93b8563253d304b9df770b8a85/doc/E03-Compatibility-Bridge.md) |
-| Strict BRE/ERE and GNU configuration (N00–N05) | The three inherited GNU-style providers and their string/byte contracts are public. The audit maps 26 Gnulib syntax bits and 13 named macros and records two ERE middle-anchor differences from the POSIX reference. | Deliver strict BRE and ERE facades, composable GNU profiles, and an independently tested foundation that preserves existing callers. [Extraction and standards audit](https://github.com/uniblab/Icod.Expressions/blob/63c417e5ccd4fe93b8563253d304b9df770b8a85/doc/EXTRACTION-READINESS.md) |
-| Raw bytes and UTF-8 (P00–P09) | ASCII, NUL and high bytes run directly on byte input. The engine supports journaled captures, calls, lookarounds, verbs and `\K`. UTF-8 adds strict validation or valid-fragment matching, Unicode 17 properties, UCP classes, folding, graphemes and script runs. Byte offsets survive matching and capture rollback. | The v1 internal complete-match profile freezes reviewed source/option decisions and declarations. Broader conformance, hostile-input and controlled-host performance closure remain. PCRE2 10.48 supplies both width references. Perl 5.40.1 covers a declared overlap. [Syntax matrix](PCRE-SYNTAX-ACCEPTANCE-MATRIX.md) · [Byte contract](PCRE-INTERNAL-CONTRACT.md) · [Perl overlap](../tests/Pcre/Native/perl-overlap.md) |
-| Raw 16-bit and strict UTF-16 (P10/P11) | The shared parser and bounded word executor read original units. Raw mode can match an isolated surrogate; `\C` consumes one original unit, including half a surrogate pair. UTF code-unit execution remains deferred. UTF-16 consumes supplementary scalars and reports code-unit offsets. Both support nested repetition, capture rollback, references, assertions, calls/recursion, conditions, atomic groups, scoped `ACCEPT`, `PRUNE`, `COMMIT`, `THEN` and bare/named `SKIP`. Named `SKIP` resolves `MARK` history and implements interpreter replay. `\K` resets the reported match start. LF, CR, NUL, CRLF, ANYCRLF and ANY line conventions preserve original-unit coordinates. Atomic `\X` uses pinned Unicode rules and qualified JIT/interpreter retries. Ordinary and atomic script runs share pinned classification with the byte engine and validate original consumed spans. Perl extended classes and opt-in UTS algebra share bounded scalar evaluation on original units. Ordinary Any/Xuc predicates and classes share membership, including Xuc raw-surrogate exclusion. Caller DotAll, Multiline, NoAutoCapture, Ungreedy, Extended, ExtendedMore, DuplicateNames, MatchUnsetBackreference, DollarEndOnly and AltCircumflex initialize the shared grammar. Capture numbering, repeat priority, lexical trivia, source overrides and reference participation retain native semantics. Canonical names retain UTF-16 ordinal order; lookup retains native declaration order. Caller FirstLine bounds candidate starts relative to the requested offset while preserving spanning matches, accepted literal entry and qualified SKIP windows. Caller Caseless and CaselessRestricted have direct native flag/context qualification across literals, scopes, classes, references, calls and cuts. The bounded 55-row caller/source audit is complete; width-specific deferrals remain explicit. Literal construction retains caller casing. Caller NoAutoPossess, NoStartOptimize and NoDotStarAnchor share the qualified source controls. Caller AltBsux and ExtraAltBsux initialize width-aware escape parsing, incomplete-token fallback and brace ownership. Raw16 escapes admit original units through FFFF; strict UTF16 retains scalar/surrogate validation. Caller AltVerbNames decodes original word labels, quoting and extended trivia while preserving NUL-prefix identity and named SKIP replay. Caller BadEscapeIsLiteral reuses transactional escape recovery with native eligibility and retained reference/name errors. Caller AllowEmptyClass admits empty/ALLANY word atoms and UTS empty operands while preserving empty-source lookbehind rejection. Caller NeverUtf and NeverUcp guard effective modes at their native validation stages. NeverBackslashC preserves lexical/recovery boundaries and the existing UTF code-unit gate. Caller PythonOctal and NoBackslashZero preserve numeric/reference selection, Python byte ceilings, bare-zero restrictions and recovery across classes and names. Caller EscapedCrIsLf remaps only the r escape while preserving control/numeric/quoted CR, class ranges, decoded names and source newline choices. Caller AnyCrLfNewline and BsrAnyCrLf initialize independent newline/BSR contexts; source overrides, lexical comments, FirstLine and explicit CRLF-tail literal entry preserve native behavior. Literal entry accepts both contexts and NoStartOptimize and rejects the thirty-one qualified incompatible flags. DollarEndOnly and AltCircumflex preserve source multiline/reset behavior and final-newline boundaries. A bounded interpreter start-line study skips CRLF tails during later candidate search; direct starts and consumed-CR anchors remain valid. A bounded lazy-literal JIT study preserves PRUNE/ACCEPT candidate retries. Source UTF/UTF16 and UCP directives select the effective mode before validation. Global CASELESS_RESTRICT initializes lexical casing; NOTEMPTY/ATSTART accumulate with caller defaults. Source NO_JIT selects the qualified interpreter paths. NO_AUTO_POSSESS retains retries that bounded terminal automatic commits otherwise remove. NO_START_OPT disables the qualified COMMIT, PRUNE, CRLF and ordinary-dot JIT candidate studies. NO_DOTSTAR_ANCHOR restores retries otherwise removed by bounded DotAll/ALLANY anchoring and ordinary-dot JIT line-start search. | Other global policies and wider option coverage are open. Word lowering caps pattern length at 4,096 units and bounds expansion. Matching shares 1,024 frames among retries, calls and history. General admission and malformed-input policy still need qualification. [Compiler](../src/Pcre/PcreWordSequenceCompiler.cs) · [Matcher](../src/Pcre/PcreCompiledWordPattern.cs) · [Named SKIP evidence](PCRE-WORD-NAMED-SKIP.md) |
-| Cross-width and delivery (P12–P18) | Selected managed cross-width fixtures, an independent coordinate mapper, byte and word package probes, deterministic resource tests and seven Grep component workloads exist. Literal, finite-regex, ordinary-repeat, atomic/possessive/newline/grapheme, anchor/boundary/reset, bounded ordinary/non-atomic/nested/reset assertion partial calls, bounded reference/call/recursion partial calls, capture/recursion/assertion/static condition partial calls, cut/mark partial calls, and terminal/script partial calls now cover all four modes with owned original-unit results and required package gates. Assertion, reference/call, condition, cut/mark and terminal/script partials require NoStartOptimize and interpreter dispatch. | Both PCRE surfaces are internal. General cross-width equivalence, public package consumers, wider regex partial matching, iteration, substitution and release qualification remain open. [Coordinate fixtures](../tests/Pcre/PcreDualWidthCoordinateTests.cs) · [Package probe](../samples/PackageSmoke/README.md) · [Workload protocol](../tools/PcreWorkloadComparison/README.md) |
+| 1. Partial matching (P13) | Start with the class study above. Then isolate anchored left-context filtering, optimized unanchored `FirstLine`, bounded raw wildcards and consumption after end assertions. | For each [dispatch restriction](../src/Pcre/PcreCompiledPartial.cs), compare original spans and error priority against the native engine. Document any retained restriction with a negative test. |
+| 2. Byte and UTF-8 conformance (P00–P09) | Review start selection, malformed fragments, offsets and option combinations against the [Grep fixtures](../tests/Pcre/PcreGrepConsumerFixtureTests.cs). | Record reduced examples for mismatches. Check ASCII `\d` and `(?-aD)`, UTF/UCP, NUL data, CRLF, nonzero starts and exact capture bytes. Resolve or explicitly bound the issues below. |
+| 3. Iteration (P13) | Add successive matches with an anchored nonempty retry at the same position after an empty match. Define advancement after a failed retry. | Compare the entire ordered sequence, including terminal empty matches, CRLF, multibyte scalars, malformed fragments and reset starts. Prove termination and test cancellation and work limits. |
+| 4. Substitution (P13) | Build numbered and named replacement on iteration. Define escaping, unmatched groups, duplicate names, output limits and error positions. | Verify exact output in original units, bounded growth and predictable failure for invalid references, exhausted budgets and cancellation. |
+| 5. Hardening and performance (P14–P17) | Extend [differential tests](../tests/Pcre/PcreGeneratedPolicyDifferentialTests.cs), [reduction](../tests/Pcre/PcreFixtureReducerTests.cs) and [allocation checks](../tests/Pcre/PcreAllocationEvidenceTests.cs) throughout development. | Retain minimal regressions. Compare optimized and reference paths. Check deep and ambiguous inputs, interruption and concurrent reuse. Record timings and allocations on controlled hosts for all [seven Grep workloads](../tools/PcreWorkloadComparison/README.md). |
+| 6. Public API and package (P18) | Decide the supported profiles and widths, options, results, diagnostics, ownership, cancellation and compatibility policy. Review a public API snapshot. | Build and install a candidate from a clean package source. Exercise ordinary clients without internal access. Verify the declared runtime and platform matrix, release workflow and documentation before publishing. |
+| 7. Consumer migration | Coordinate with the [CommandFramework migration](https://github.com/uniblab/Icod.Expressions/blob/v1.0.0/doc/E03-Compatibility-Bridge.md). Move Grep last. | Compare command-level `-P` output, offsets, status, diagnostics, performance and archives on all six target runtime identifiers before removing Grep's PCRE.NET dependency. |
 
-The #371 word corpus exercised 1,128 fixtures under eight compiled defaults and 64 call masks, yielding 577,536 comparisons of capture vectors and successful labels. Its six-host PR run passed 175,087 .NET 10 tests per host while building for .NET 8, 9 and 10. These counts describe different units of evidence for the named-SKIP increment. [PR qualification](https://github.com/uniblab/Icod.Expressions/actions/runs/46087992367)
+During steps 1–5, keep running the P10–P12 [word](../tests/Pcre/PcreWordClassAlgebraTests.cs)
+and [cross-width](../tests/Pcre/PcreDualWidthReferenceTests.cs) controls.
+Compare equivalent valid Unicode input by scalar position while retaining
+the reported byte or 16-bit offset. Keep raw data and malformed subjects
+in width-specific tests. A byte-only feature needs a recorded word-mode
+decision. The [four-mode inventory](PCRE-FOUR-MODE-ADMISSION.md) tracks those
+decisions.
 
-### Next PCRE pull requests
+## Issues from the original repository
 
-1. **Qualify 0.1.0-alpha.2 at its exact main commit.** The [terminal/script operation](PCRE-TERMINAL-SCRIPT-PARTIAL.md) is merged, and its remaining admission gates are explicitly retained in the [readiness checklist](https://github.com/uniblab/Icod.Expressions/blob/63c417e5ccd4fe93b8563253d304b9df770b8a85/doc/ALPHA-2-READINESS.md). Review the prepared version, consumers, release notes and workflow. Require eight main jobs, three compatibility jobs, and a successful non-publishing six-host release validation with exact-artifact package consumers before recommending a tag. [Publish sequence](https://github.com/uniblab/Icod.Expressions/blob/63c417e5ccd4fe93b8563253d304b9df770b8a85/doc/ALPHA-2-PUBLISH.md)
-2. **Publish the qualified alpha checkpoint.** The reviewed tag path repeats release checks and publishes one immutable package artifact. Keep public GNU providers and internal PCRE progress distinct in release communication, and verify a clean installation after publication. Iteration, substitution, public PCRE APIs and stable-release completion are later work.
-3. **Qualify remaining partial gates, then add iteration and substitution.** Independently study quantified extended-class expressions, anchored interpreter first-unit/bitmap filtering for left-context partials, and cross-host FirstLine behavior. Preserve qualified disabling/interpreter policies while those gates remain. Implement empty-match retry and iteration before bounded numbered/named substitution in original input widths, retaining package-only consumers and resource/ownership checks with each operation.
+These issues remain in `uniblab/Icod.Expressions`. Their numbers refer to
+that repository throughout the historical notes.
 
-Assertion, reference/call, condition, cut/mark and terminal/script partials require NoStartOptimize and interpreter dispatch (source NO_JIT or call-time Anchored). Non-atomic assertions, nested lookbehind, explicitly opted-in assertion resets, references and bounded calls/recursion are now qualified within those guards. Capture participation, recursion tests, positive/negative assertion predicates, VERSION branch selection, PRUNE/COMMIT/THEN, bare/named SKIP, MARK, ACCEPT/FAIL and ordinary/atomic script runs are included. [Terminal/script admission](PCRE-TERMINAL-SCRIPT-PARTIAL.md) [Cut/mark admission](PCRE-CUT-MARK-PARTIAL.md) [Condition admission](PCRE-CONDITION-PARTIAL.md) [Reference/call admission](PCRE-REFERENCE-CALL-PARTIAL.md) [Wider assertion admission](PCRE-WIDER-ASSERTION-PARTIAL.md) Optimized unanchored regex FirstLine partial search also needs a cross-host native start-study contract; qualified NoStartOptimize, NO_JIT and anchored policies remain available. [Partial admission](PCRE-ANCHOR-BOUNDARY-PARTIAL.md) Raw bounded greedy ALLANY requests require source NO_JIT or per-call anchoring; quantified extended-class expressions remain independently deferred. Left-context partials with interpreter anchoring require NoStartOptimize until first-unit/bitmap study is qualified. Consumption after an end assertion requires both NoStartOptimize and interpreter dispatch.
-
-Three admission decisions can proceed independently of those changes. Keep byte partial calls and word compilation combining `ACCEPT` with selected-capture returns explicitly rejected until a reviewed contract addresses the pinned native interpreter error and differing JIT result. For `COMMIT` whose first-unit proof comes only from a positive assertion, qualify the interactions with required-unit and start-bitmap searches before admitting the shape. Keep compiled-EndAnchored ordinary-dot star/ACCEPT inference deferred until the Windows native JIT disagreements have a cross-host contract; explicit disabling/interpreter policies remain available. Test each retained rejection as well as each newly accepted form. [ACCEPT evidence](PCRE-WORD-ACCEPT.md) · [COMMIT evidence](PCRE-WORD-CUTS.md)
-
-### From internal engines to a release
-
-| Order and dependency | Implementation and exit criteria |
+| Issue | Treatment here |
 |---|---|
-| **Close byte conformance and performance (P00/P01/P09).** Use the reviewed v1 profile. | Retain the [v1 supported/deferred/rejected decisions](PCRE-SUPPORTED-PROFILES.md) and expand qualification beyond the named representatives. Keep Grep’s ASCII `\d` and `(?-aD)` behavior in its consumer fixtures. Reconcile the remaining UTF start-search differences in #102. Retain #100’s in-bounds valid-fragment contract for malformed `Xuc` matches and revisit it when the reference changes. Qualify strict and tolerant starts, package behavior, allocations and controlled-host timings for ASCII, high bytes and UTF-8. [#102](https://github.com/uniblab/Icod.Expressions/issues/102) · [#100](https://github.com/uniblab/Icod.Expressions/issues/100) |
-| **Grow the cross-width corpus with every word feature (P10–P12).** Freeze it after both profiles are specified. | Run shared valid fixtures on both managed engines and both pinned native references. Compare status, every capture including unset/empty groups, names, labels and diagnostic positions using an independent scalar map. Keep original offsets in failure records. Give malformed bytes, isolated surrogates and raw units width-specific expectations. Check the strict word validation window around lookbehind and nonzero starts. Document each admission limit or replace it with bounded lowering and parity tests. Both subject paths must operate on their original input. [Dual-width tests](../tests/Pcre/PcreDualWidthReferenceTests.cs) |
-| **Normalize the public foundation alongside PCRE (N00–N05).** Begin with strict syntax and GNU profile contracts. | Give strict BRE/ERE their own standards fixtures, including the middle-anchor cases. Verify each supported GNU syntax bit and named profile against pinned Gnulib. Share source coordinates, set algebra and internal analysis where the dialects agree. Keep POSIX locale rules and PCRE UCP rules explicit. Freeze public signatures after package-only strict and GNU clients pass and the frozen extraction corpus still agrees. [A05 baseline](https://github.com/uniblab/Icod.Expressions/blob/63c417e5ccd4fe93b8563253d304b9df770b8a85/doc/Icod.Expressions-A05-Final-Candidate.md) |
-| **Finish match operations and hardening (P13–P17).** Start bounded differential testing now. | Implement soft/hard partial results, empty-match retry and iteration, then numbered/named substitution with bounded native-width output. Test truncated input and zero-length progress. Verify compile, frame, journal and memory limits, cancellation and reuse on each path. Compare optimized and reference matching on both widths, retain reduced failing seeds, and measure byte, string and BRE/ERE workloads on controlled hosts before enabling new optimizations. [Resource contract](PCRE-RESOURCE-ERROR-CONTRACT.md) · [Existing reducer](../tests/Pcre/Native/policy-differential-reduction.md) |
-| **Freeze the API and qualify consumers (P18, E03/E04).** | Run ordinary package-only byte and string clients through public APIs, record the compatibility matrix and deviations, and pass the six-host build/test/package checks. The distributable bridge needs old-client type identity and real consumer results. Stage ProcPs and DiffUtils, then CoreUtils and LineEditor. Migrate Grep last, after command-level `-P` behavior, performance and six-RID archives pass. Retire CommandFramework’s production copy once every known migration is validated. [Bridge record](https://github.com/uniblab/Icod.Expressions/blob/63c417e5ccd4fe93b8563253d304b9df770b8a85/doc/E03-Compatibility-Bridge.md) · [Grep migration criteria](https://github.com/uniblab/Icod.Expressions/issues/7) |
+| [#7 · Grep migration](https://github.com/uniblab/Icod.Expressions/issues/7) | Keep the [consumer contract](PCRE-GREP-CONSUMER-FIXTURES.md) and command-level migration criteria. The standalone engine already exists. |
+| [#102 · UTF start selection after CR](https://github.com/uniblab/Icod.Expressions/issues/102) | The [original leading-class example](../tests/Pcre/PcreUtfCrLfStartClassReferenceTests.cs) has regression coverage. Inventory residual source shapes and caller offsets against the current code before scheduling a fix. |
+| [#100 · malformed UTF with `\p{Xuc}`](https://github.com/uniblab/Icod.Expressions/issues/100) | Keep the [valid-fragment tests](../tests/Pcre/PcreSpecialPropertyReferenceTests.cs). Recheck the native behavior when the reference changes. An out-of-bounds native range is never an expected managed result. |
+| [#159 · native Windows ARM64 crash](https://github.com/uniblab/Icod.Expressions/issues/159) | Keep the [500-assertion comparison](../tests/Pcre/PcreUtfRepeatedAssertionPrefixReferenceTests.cs) on the native interpreter. Verify a corrected native build separately before restoring JIT coverage. |
+
+Retain the [documented limits](PCRE-SUPPORTED-PROFILES.md#retained-decisions)
+on selected-return `ACCEPT`, asserted `COMMIT`, compiled end anchoring,
+UTF `\C`, callbacks and native resource counters until each has a reviewed
+contract. A deferred native feature needs an explicit diagnostic and a
+documented scope decision before a release claim.
+
+## Maintaining this roadmap
+
+For each change, update the active step and link its tests or short
+qualification note. Use the [audit commands](PCRE-STANDALONE-AUDIT.md#repeat-the-checks)
+to distinguish the standalone CI result from local checks. Review any
+change to the [profile manifest](PCRE-SUPPORTED-PROFILES.json) independently
+of partial-mode expansion.
 
 ## Implementation history
 
-The records below describe the scope and next steps at the time of each change. Use the current implementation plan above for scheduling.
+The following records are preserved from the combined repository. Their
+versions, CI matrices, package checks and proposed next steps apply to the
+revisions they describe. Use the [current sequence](#sequence-toward-10)
+for planning.
 
 ## Alpha.2 release preparation
 

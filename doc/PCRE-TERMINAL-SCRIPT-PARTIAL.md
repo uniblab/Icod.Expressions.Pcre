@@ -81,8 +81,8 @@ unchanged [C oracle and pins](../tests/Pcre/Native/partial-contract.md).
 They include complete/partial/invalid-mode dispatch, nonzero starts, policies
 and controlled native resource errors. These supplement the frozen corpus.
 
-The isolated candidate package requires 320 terminal/script protocols, four
-input views, eight cancellation checks and four reuse checks. Successful labels
-are included. All 49 distinct PCRE package records are required. PR validation
-compiles and tests only .NET 8 on Linux x64; main/release retain their broader
-matrix. [Package probe](../samples/PackageSmoke/README.md)
+The [standalone smoke check](../samples/PackageSmoke/README.md) verifies
+320 terminal/script protocols, four input views, eight cancellation checks
+and four reuse checks. This is one of 49 records run through a project
+reference. The [standalone audit](PCRE-STANDALONE-AUDIT.md) describes the
+current workflow and records the remaining partial-mode restrictions.

@@ -359,10 +359,15 @@ The following 55 rows reconcile every settable member of PcreByteOptions, includ
 | Asserted-only COMMIT entry | Explicitly deferred when the first-unit proof comes only from a positive assertion. Required-unit and start-bitmap interactions need separate qualification. [Word cuts](PCRE-WORD-CUTS.md) |
 | Tolerant UTF16 and NO_UTF_CHECK | Neither is exposed. Specify original-unit recovery, validation windows, malformed starts/captures and reuse before adding either policy. Strict whole-source and subject-window behavior remains covered by the word suites. [Malformed width tests](../tests/Pcre/PcreDualWidthMalformedSubjectTests.cs) |
 | Executable and automatic callouts | Deferred. Manual callout tokens are rejected in all four modes. Native acceptance without a callback is not callback support; callback data, continuation, cancellation and exception behavior still need design. |
-| Partial, iteration, substitution | No public PCRE delivery claim. Soft/hard partial results, empty-match retry, replacement language and bounded native-width output remain P13 work. |
+| Partial, iteration, substitution | The [internal partial operation](PCRE-STANDALONE-AUDIT.md#partial-searches) covers selected patterns in all four modes. Empty-match iteration and bounded replacement remain open. |
 | Byte optimizer and malformed fragments | Existing #102 start-search differences and #100's bounded valid-fragment contract remain separate gates. This audit does not close them. [Byte contract](PCRE-INTERNAL-CONTRACT.md) |
 
 ## Implementation sequence from this audit
+
+These checkpoints describe the original implementation and its package
+checks. See the [standalone audit](PCRE-STANDALONE-AUDIT.md) for current
+verification. The individual source and option tables above cover complete
+searches.
 
 **Completed: word global mode resolution before validation.** Native UTF/UTF16 and UCP prefixes now select the effective word mode using the owned original source. Width-inappropriate aliases remain rejected; validation, literal-entry independence, original offsets and caller/source behavior have native fixtures. [Implementation evidence](PCRE-WORD-MODE-DIRECTIVES.md)
 
@@ -422,8 +427,11 @@ The following 55 rows reconcile every settable member of PcreByteOptions, includ
 
 **Completed: ordinary atom/repeat partial propagation.** The [reviewed operation](PCRE-ATOM-REPEAT-PARTIAL.md) covers dot/classes/properties and ordinary greedy/lazy atom/group repeats, with a 256-protocol package gate. Raw bounded greedy ALLANY and quantified-expression decisions remain explicit.
 
-1. **Implement bounded atomic/possessive and newline/grapheme partial execution.** Qualify irreversible choices, CRLF ambiguity and extendible clusters before assertions/calls/conditions/anchors/reset/cuts.
-2. **Reconcile admission and deferred execution.** Address selected-return ACCEPT, asserted COMMIT, resource counters, broader lowering and UTF code-unit behavior with reduced native fixtures. Tolerant UTF16, NO_UTF_CHECK and callback execution remain independent decisions.
-3. **Qualify public delivery.** Expand cross-width/native fixtures and controlled-host measurements; finish partial/iteration/substitution; freeze the public API and ordinary package consumers. Grep remains the last migration.
-
-The next PR qualifies atomic/possessive and newline/grapheme partial execution. The required word package gate is now 347 protocols.
+Later work added [atomic and cluster partials](PCRE-ATOMIC-CLUSTER-PARTIAL.md),
+[anchors and resets](PCRE-ANCHOR-BOUNDARY-PARTIAL.md),
+[ordinary](PCRE-ASSERTION-PARTIAL.md) and [wider assertions](PCRE-WIDER-ASSERTION-PARTIAL.md),
+[references and calls](PCRE-REFERENCE-CALL-PARTIAL.md),
+[conditions](PCRE-CONDITION-PARTIAL.md), [cuts and marks](PCRE-CUT-MARK-PARTIAL.md)
+and [terminals and script runs](PCRE-TERMINAL-SCRIPT-PARTIAL.md). Each extension
+retains its own limits. The [roadmap](PCRE-ROADMAP-STATUS.md#next-pull-request)
+prioritizes repeated extended classes.

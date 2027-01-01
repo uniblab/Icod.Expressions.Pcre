@@ -10,6 +10,10 @@ The engine matches raw bytes, UTF-8, raw 16-bit units and UTF-16. See the
 cases and limitations. The [compiled API](doc/PCRE-INTERNAL-API.txt) remains
 internal. This development phase produces no packages or releases.
 
+The [standalone audit](doc/PCRE-STANDALONE-AUDIT.md) lists verified behavior,
+current limits and reproducible checks. The [development roadmap](doc/PCRE-ROADMAP-STATUS.md)
+tracks the next partial-matching work and the steps toward a public API.
+
 ## Build and test
 
 Install the .NET 10 SDK for the C# 13 compiler and the .NET 8 SDK for the target
@@ -39,8 +43,9 @@ and profile manifest remain usable.
 - Run `bash tools/verify-unicode-data.sh` to fetch the pinned reference tables
   and verify the generated Unicode data.
 
-The design and verification notes under `doc/` include historical references
-to the original repository, package checks and pull request numbers.
+The [workflow](.github/workflows/main.yaml) builds and runs the solution tests.
+Run the checks above separately. Design notes from the original repository
+retain their historical package checks, CI matrices and pull request numbers.
 
 ## License
 
