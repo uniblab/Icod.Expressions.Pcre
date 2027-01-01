@@ -10,10 +10,10 @@ limits and defaults retain their contracts.
 
 All assertion partial calls still require caller/source NoStartOptimize and
 interpreter dispatch, selected by source `(*NO_JIT)` or call-time Anchored.
-Compiled anchoring alone does not select the interpreter. Whole-tree analysis
-continues to reject references, calls, conditions, cuts, marks and script runs.
-Quantified expressions and the earlier partial gates remain explicit. Guards
-precede subject-span access. [Ordinary assertion operation](PCRE-ASSERTION-PARTIAL.md)
+Compiled anchoring alone does not select the interpreter.
+The [internal contract](PCRE-INTERNAL-CONTRACT.md) tracks later operations,
+including [extended-class repeats](PCRE-EXTENDED-CLASS-PARTIAL.md).
+Guards precede subject-span access. [Ordinary assertion operation](PCRE-ASSERTION-PARTIAL.md)
 
 No public API or selected internal declaration changes. The 25-type snapshot,
 v1 158-source/55-caller manifest and 19,808 frozen native protocols are unchanged.

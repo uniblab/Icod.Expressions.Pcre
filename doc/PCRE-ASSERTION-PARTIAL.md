@@ -14,11 +14,11 @@ Anchored. Compiled anchoring alone does not select interpreter dispatch. These
 whole-tree guards run before subject-span access. The bounded operation does
 not approximate native JIT or first-unit/bitmap study.
 
-Non-atomic assertions, a lookbehind containing another lookbehind (including
-through lookahead), and `\K` inside any assertion remain deferred. References,
-calls, conditions, cuts, marks and script runs remain deferred. Earlier
-quantified-expression, FirstLine, raw bounded ALLANY and byte-extension gates
-remain in force. Invalid mode and EndAnchored retain their existing priority.
+See [wider assertions](PCRE-WIDER-ASSERTION-PARTIAL.md) for non-atomic
+assertions, nested lookbehind and reset inside assertions. The
+[internal contract](PCRE-INTERNAL-CONTRACT.md) tracks later operations
+and [extended-class repeats](PCRE-EXTENDED-CLASS-PARTIAL.md).
+Invalid mode and EndAnchored retain their existing priority.
 [Previous operation](PCRE-ANCHOR-BOUNDARY-PARTIAL.md)
 
 No public API or selected internal declaration changes. The 25-type snapshot,

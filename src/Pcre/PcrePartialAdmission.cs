@@ -1,7 +1,8 @@
 namespace Icod.Expressions.Pcre;
 
-internal sealed record PcrePartialPlan( bool Nullable, bool HasRepetition = false, bool HasDotAll = false, bool HasBoundedDotAll = false, bool HasExpression = false ) {
+internal sealed record PcrePartialPlan( bool Nullable, bool HasRepetition = false, bool HasDotAll = false, bool HasBoundedDotAll = false ) {
 	internal IReadOnlySet<PcreByteNode>? AllAnyAtoms { get; init; }
+	internal bool RequiresClassInterpreter { get; init; }
 	internal bool HasLeftContext { get; init; }
 	internal bool HasStartAssertion { get; init; }
 	internal bool HasEndAssertion { get; init; }
@@ -39,7 +40,7 @@ internal static class PcrePartialAdmission {
 		PcreByteAtomic atomic => atomic.Child, PcreByteRepeat repeat => repeat.Child, _ => ( (PcreByteScriptRun)node ).Child
 	};
 
-	internal static bool IsAllAnyAtom( PcreByteNode node, bool utf, bool word = false, CancellationToken cancellationToken = default ) {
+	private static bool IsAllAnyAtom( PcreByteNode node, bool utf, bool word, CancellationToken cancellationToken ) {
 		if ( node is PcreByteAny { DotAll: true } or PcreByteScalarClass { Kind: PcreByteScalarClassKind.AnyScalar, Negated: false } ) { return true; }
 		if ( node is PcreByteClass bytes ) { return bytes.Set == PcreByteSet.AllBytes && bytes.PrefixKind is PcreByteClassPrefix.Exact or PcreByteClassPrefix.AnyProperty; }
 		if ( node is not PcreByteScalarSet set ) { return false; }
@@ -58,8 +59,51 @@ internal static class PcrePartialAdmission {
 		return false;
 	}
 
-	internal static PcrePartialPlan? Analyze( PcreByteAlternatives root, CancellationToken cancellationToken, bool utf = false, bool word = false ) {
+	private static bool HasOnlyAsciiRanges( PcreByteScalarExpression expression, bool unicodeFolding, CancellationToken cancellationToken ) {
+		foreach ( var term in expression.Terms.Span ) {
+			cancellationToken.ThrowIfCancellationRequested();
+			if ( term.Operand is not { } operand ) { continue; }
+			if ( !operand.Predicates.IsEmpty ) { return false; }
+			foreach ( var range in operand.Ranges.Span ) {
+				cancellationToken.ThrowIfCancellationRequested();
+				if ( range.End > 127 ) { return false; }
+				// Folded keys for the Kelvin sign and long s are ASCII, but
+				// their native class operands still have high members.
+				if ( unicodeFolding && operand.Caseless && !operand.CaselessRestricted
+					&& ( range.Start <= 'k' && range.End >= 'k' || range.Start <= 's' && range.End >= 's' ) ) { return false; }
+			}
+		}
+		return true;
+	}
+
+	// Native folds the low bitmap and the remaining character domain separately.
+	// An excluded unit rules out ALLANY. For ASCII ranges the value at 128 also
+	// represents every higher unit. Wider ranges and property operands can retain
+	// an XCLASS even when the resulting expression matches every scalar.
+	private static bool? ClassifyAllAnyExpression( PcreByteScalarExpression expression, bool rawByte, bool unicodeFolding,
+		ref int remainingVisits, CancellationToken cancellationToken ) {
+		if ( rawByte && expression.ByteProjection != PcreByteSet.AllBytes ) { return false; }
+		var asciiRanges = HasOnlyAsciiRanges( expression, unicodeFolding, cancellationToken );
+		if ( rawByte ) { return asciiRanges ? true : null; }
+		if ( remainingVisits == 0 ) { return null; }
+		var stack = new bool[expression.StackDepth];
+		var work = 0;
+		for ( var value = 0; value <= ( asciiRanges ? 128 : 256 ); value++ ) {
+			var result = PcreScalarClassExpression.Evaluate( expression.Terms, value, stack, unicodeFolding, false,
+				ref work, remainingVisits, null, cancellationToken );
+			if ( result != 1 ) {
+				remainingVisits -= work;
+				return result == 0 ? false : null;
+			}
+		}
+		remainingVisits -= work;
+		return asciiRanges ? true : null;
+	}
+
+	internal static PcrePartialPlan? Analyze( PcreByteAlternatives root, CancellationToken cancellationToken, bool utf = false, bool word = false, bool ucp = false ) {
 		var allAnyAtoms = new HashSet<PcreByteNode>( ReferenceEqualityComparer.Instance );
+		var remainingExpressionVisits = 1_048_576;
+		var requiresClassInterpreter = false;
 		var hasLeftContext = false;
 		var hasStartAssertion = false;
 		var hasReferencesOrCalls = false;
@@ -79,6 +123,14 @@ internal static class PcrePartialAdmission {
 						cancellationToken.ThrowIfCancellationRequested();
 						for ( var wrapper = source; wrapper is PcreByteAtomic or PcreByteRepeat or PcreByteScriptRun; wrapper = Child( wrapper ) ) {
 							cancellationToken.ThrowIfCancellationRequested(); hasTerminalOrScript |= wrapper is PcreByteScriptRun;
+							// Only a direct greedy atom can have the native ALLANY repeat
+							// opcode. A repeated group still attempts its body at EOF.
+							if ( wrapper is PcreByteRepeat { Greedy: true, Child: PcreByteScalarExpression expression } repeat
+								&& ( repeat.Maximum == Int32.MaxValue ? repeat.Minimum == 0 : !utf && repeat.Minimum < repeat.Maximum ) ) {
+								var allAny = ClassifyAllAnyExpression( expression, !utf && !word, utf || ucp, ref remainingExpressionVisits, cancellationToken );
+								if ( allAny == true ) { allAnyAtoms.Add( expression ); }
+								requiresClassInterpreter |= allAny is null;
+							}
 						}
 						var node = Unwrap( source );
 						if ( node is PcreByteAssertionConditional predicateConditional ) {
@@ -137,7 +189,7 @@ internal static class PcrePartialAdmission {
 				}
 				continue;
 			}
-			var nullable = false; var hasRepetition = false; var hasDotAll = false; var hasBoundedDotAll = false; var hasExpression = false;
+			var nullable = false; var hasRepetition = false; var hasDotAll = false; var hasBoundedDotAll = false;
 			var hasEnd = false; var hasEndTail = false; var canConsume = false;
 			var hasAssertions = false;
 			foreach ( var branch in item.Body.Branches ) {
@@ -182,7 +234,6 @@ internal static class PcrePartialAdmission {
 					var nodeCanConsume = !assertionNode && !definitionNode && ( child?.CanConsumeInput == true || IsAtom( node )
 						|| node is PcreByteBackreference or PcreByteSubroutineCall );
 					var nodeEndTail = child?.HasEndTail == true;
-					var expression = node is PcreByteScalarExpression || child?.HasExpression == true || predicatePlan?.HasExpression == true;
 					var wrappers = new Stack<PcreByteNode>();
 					for ( var wrapper = source; wrapper is PcreByteAtomic or PcreByteRepeat or PcreByteScriptRun; ) {
 						cancellationToken.ThrowIfCancellationRequested(); wrappers.Push( wrapper );
@@ -191,7 +242,6 @@ internal static class PcrePartialAdmission {
 					var dotAll = allAnyAtoms.Contains( node ) || child?.HasDotAll == true || predicatePlan?.HasDotAll == true;
 					while ( wrappers.TryPop( out var wrapper ) ) {
 						if ( wrapper is not PcreByteRepeat repeat ) { continue; }
-						if ( expression ) { return null; }
 						if ( repeat.Maximum == 0 ) { nodeHasEnd = false; nodeCanConsume = false; nodeEndTail = false; }
 						else if ( repeat.Maximum > 1 && nodeHasEnd && nodeCanConsume ) { nodeEndTail = true; }
 						nodeNullable |= repeat.Minimum == 0;
@@ -207,14 +257,13 @@ internal static class PcrePartialAdmission {
 					// terminals and FAIL retain their enclosing suffix lengths.
 					if ( !terminalLength ) { branchNullable &= nodeNullable; }
 					terminalLength |= ReferenceEquals( source, node ) && node is PcreByteAccept;
-					hasExpression |= expression;
 					hasRepetition |= child?.HasRepetition == true || predicatePlan?.HasRepetition == true;
 					hasDotAll |= dotAll;
 					hasBoundedDotAll |= child?.HasBoundedDotAll == true || predicatePlan?.HasBoundedDotAll == true;
 				}
 				nullable |= branchNullable;
 			}
-			plans.Add( item.Body, new( nullable, hasRepetition, hasDotAll, hasBoundedDotAll, hasExpression ) {
+			plans.Add( item.Body, new( nullable, hasRepetition, hasDotAll, hasBoundedDotAll ) {
 				HasEndAssertion = hasEnd, HasEndTail = hasEndTail, CanConsumeInput = canConsume,
 				HasAssertions = hasAssertions
 			} );
@@ -222,7 +271,8 @@ internal static class PcrePartialAdmission {
 		// The interpreter can return native INTERNAL (-44) for ACCEPT with
 		// selected-capture calls. Keep whole-source partial admission deferred.
 		if ( hasAccept && hasSelectedReturns ) { return null; }
-		return plans[root] with { AllAnyAtoms = allAnyAtoms, HasLeftContext = hasLeftContext, HasStartAssertion = hasStartAssertion,
+		return plans[root] with { AllAnyAtoms = allAnyAtoms, RequiresClassInterpreter = requiresClassInterpreter,
+			HasLeftContext = hasLeftContext, HasStartAssertion = hasStartAssertion,
 			HasReferencesOrCalls = hasReferencesOrCalls, HasConditions = hasConditions, HasCutsOrMarks = hasCutsOrMarks, HasTerminalOrScript = hasTerminalOrScript,
 			MaximumLookbehind = Math.Max( maximumLookbehind, hasLeftContext ? 1 : 0 ) };
 	}

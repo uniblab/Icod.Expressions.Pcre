@@ -7,8 +7,8 @@ Unicode property/set atoms, and ordinary greedy/lazy repetition of supported
 atoms and groups in raw8, UTF8, raw16 and UTF16. Exact, bounded, optional and
 unbounded counts retain the existing compiler admission limits. Nested groups,
 ordered alternatives, capture metadata and caller/source policies keep their
-existing meanings. Standalone extended-class expressions are admitted;
-quantified expressions remain a separate admission decision.
+existing meanings. [Extended classes](PCRE-EXTENDED-CLASS-PARTIAL.md) can
+appear alone, under a quantifier or inside a repeated group.
 
 The operation still returns complete, partial, no-match or diagnostic results.
 Partial ranges own original visible-unit coordinates and expose no completed
@@ -59,12 +59,12 @@ ALLANY shortcut. The byte instruction and word repeat paths select this rule
 only for the qualified unbounded greedy iterator and JIT dispatch. No subject
 membership scan or classification work is added to a match call.
 
-Two new conservative boundaries remain explicit:
+Two restrictions apply to greedy repeats.
 
 | Family | Current operation admission |
 |---|---|
 | Raw bounded greedy repeats containing ALLANY | Require source NO_JIT or per-call Anchored, which selects native interpreter dispatch. Compiled anchoring and NoStartOptimize do not satisfy this guard. UTF8/UTF16 retain their qualified execution. |
-| Quantified extended-class expressions, including enclosing repeated groups | UnsupportedMatchMode until expression normalization and iterator behavior have their own native contract. Standalone expressions remain admitted. |
+| Extended-class stars and variable bounded raw repeats with uncertain native simplification | Require source NO_JIT or per-call Anchored. [Classification and examples](PCRE-EXTENDED-CLASS-PARTIAL.md#remaining-limits) |
 
 The raw boundary follows an observed out-of-view native JIT endpoint under
 NO_AUTO_POSSESS. The existing independent C oracle rejects that endpoint with

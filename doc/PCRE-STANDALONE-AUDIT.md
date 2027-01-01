@@ -3,7 +3,8 @@
 The audited commit [`e008a1f`](https://github.com/uniblab/Icod.Expressions.Pcre/commit/e008a1f4fbe098dcef7c8997fb4233af775f5acc)
 is the merge of [the engine migration](https://github.com/uniblab/Icod.Expressions.Pcre/pull/2).
 This audit describes that revision. The [development roadmap](PCRE-ROADMAP-STATUS.md)
-sets the order of subsequent work.
+sets the order of subsequent work. The [class repeat update](PCRE-EXTENDED-CLASS-PARTIAL.md)
+resolves the two repeated-class examples below.
 
 The engine can compile and search in four modes. A caller can request one
 complete search or, for a subset of patterns and options, a soft or hard
@@ -98,18 +99,17 @@ In all four modes, `Match` returned the entire subject in the second column.
 A local probe then removed the final `X` and retried each pattern in both
 partial modes. These 32 managed partial calls are separate from the CI count.
 
-| Pattern | Complete subject | Short subject | Soft and Hard today |
+| Pattern | Complete subject | Short subject | Soft and Hard at `e008a1f` |
 |---|---|---|---|
 | `(?[ [a-z] & [aeiou] ])X` | `aX` | `a` | Partial range `[0,1)` |
 | `[aeiou]+X` | `aeX` | `ae` | Partial range `[0,2)` |
 | `(?[ [a-z] & [aeiou] ])+X` | `aeX` | `ae` | `UnsupportedMatchMode` |
 | `(?:(?[ [a-z] & [aeiou] ]))+X` | `aeX` | `ae` | `UnsupportedMatchMode` |
 
-[Partial admission](../src/Pcre/PcrePartialAdmission.cs) propagates
-`HasExpression` through child plans and declines a repeat around such a node.
-Both compilers consult it. [Existing tests](../tests/Pcre/PcreAtomRepeatPartialTests.cs)
-pin the direct restriction. The [next study](PCRE-ROADMAP-STATUS.md#next-pull-request)
-must compare native outcomes before changing it.
+At the audited revision, both compilers declined a repeat whenever a child
+plan contained an extended class. The [subsequent qualification](PCRE-EXTENDED-CLASS-PARTIAL.md)
+covers both repeated examples. They now return a partial range of `[0,2)`
+in Soft and Hard mode on the short subject in all four profiles.
 
 ## Repeat the checks
 
@@ -132,7 +132,7 @@ For a focused rerun, add the following argument to `dotnet test`.
 --filter 'FullyQualifiedName~PcreFourModeAdmissionTests|FullyQualifiedName~PcreSupportedProfileTests|FullyQualifiedName~PcreAtomRepeatPartialTests|FullyQualifiedName~PcreNativePartialContractTests'
 ```
 
-The focused tests include the original repeated-class restriction. To check
+Check out the audited revision to reproduce the original restriction. To check
 all four examples above, compile the patterns with the byte and word sequence
 compilers, with UTF off and on. For each, call `Match` with the complete
 subject and `MatchPartial` with the short subject under both modes, using

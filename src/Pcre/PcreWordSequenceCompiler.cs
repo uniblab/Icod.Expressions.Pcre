@@ -221,7 +221,7 @@ internal static class PcreWordSequenceCompiler {
 				&& options.Policy.EndAnchored && !options.Policy.Anchored && !settings.NoJit && !parser.HasNonAtomicAccept ) {
 				return Error( PcreWordDiagnosticCode.UnsupportedSyntax, 0 );
 			}
-			var partialPlan = PcrePartialAdmission.Analyze( root, cancellationToken, options.Utf16, word: true );
+			var partialPlan = PcrePartialAdmission.Analyze( root, cancellationToken, options.Utf16, word: true, ucp: options.Ucp );
 			var partialProgram = partialPlan is not null
 				&& ( !( partialPlan.HasAssertions || partialPlan.HasReferencesOrCalls || partialPlan.HasConditions || partialPlan.HasCutsOrMarks || partialPlan.HasTerminalOrScript ) || settings.NoStartOptimize )
 				&& ( partialPlan.HasRepetition || partialPlan.HasAssertions || partialPlan.HasReferencesOrCalls || partialPlan.HasConditions || partialPlan.HasCutsOrMarks || partialPlan.HasTerminalOrScript )

@@ -31,6 +31,9 @@ internal sealed partial class PcreCompiledBytePattern {
 		if ( !program.LiteralPartial && program.FirstLine && !program.NoStartOptimize && !program.NoJit && !program.Anchored && !policy.Anchored ) {
 			return new( null, null, new( PcreByteDiagnosticCode.UnsupportedMatchMode, 0, "regex partial FirstLine requires NoStartOptimize, NO_JIT or anchoring" ) );
 		}
+		if ( program.PartialPlan?.RequiresClassInterpreter == true && !program.NoJit && !policy.Anchored ) {
+			return new( null, null, new( PcreByteDiagnosticCode.UnsupportedMatchMode, 0, "extended class simplification requires interpreter dispatch" ) );
+		}
 		if ( !program.Utf8 && program.PartialPlan?.HasBoundedDotAll == true && !program.NoJit && !policy.Anchored ) {
 			return new( null, null, new( PcreByteDiagnosticCode.UnsupportedMatchMode, 0, "raw bounded DotAll partial matching requires NO_JIT or call-time anchoring" ) );
 		}
@@ -59,6 +62,7 @@ internal sealed partial class PcreCompiledWordPattern {
 		if ( partialPlan?.HasReferencesOrCalls == true && ( !options.NoStartOptimize || !noJit && !policy.Anchored ) ) { return new( null, null, new( PcreWordDiagnosticCode.UnsupportedMatchMode, 0 ) ); }
 		if ( partialPlan?.HasAssertions == true && ( !options.NoStartOptimize || !noJit && !policy.Anchored ) ) { return new( null, null, new( PcreWordDiagnosticCode.UnsupportedMatchMode, 0 ) ); }
 		if ( !literalPartial && options.FirstLine && !options.NoStartOptimize && !noJit && !options.Policy.Anchored && !policy.Anchored ) { return new( null, null, new( PcreWordDiagnosticCode.UnsupportedMatchMode, 0 ) ); }
+		if ( partialPlan?.RequiresClassInterpreter == true && !noJit && !policy.Anchored ) { return new( null, null, new( PcreWordDiagnosticCode.UnsupportedMatchMode, 0 ) ); }
 		if ( !options.Utf16 && partialPlan?.HasBoundedDotAll == true && !noJit && !policy.Anchored ) { return new( null, null, new( PcreWordDiagnosticCode.UnsupportedMatchMode, 0 ) ); }
 		if ( partialPlan?.HasEndTail == true && ( !options.NoStartOptimize || !noJit && !policy.Anchored ) ) { return new( null, null, new( PcreWordDiagnosticCode.UnsupportedMatchMode, 0 ) ); }
 		if ( partialPlan?.HasLeftContext == true && !options.NoStartOptimize

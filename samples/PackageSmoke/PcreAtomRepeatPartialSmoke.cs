@@ -27,7 +27,7 @@ internal static class PcreAtomRepeatPartialSmoke {
 				Add( "(?<x>a)+", "aa", soft ? "M|0:2|0:2,1:1" : "P|0:2|" );
 				Add( "(*CRLF)a.", "a\r", soft ? "M|0:2|0:2" : "P|0:2|" ); Add( "(*CRLF)(?s:.)", "\r", "M|0:1|0:1" );
 				Add( ".*", "", "M|0:0|0:0", flags: 64 ); Add( "(*NO_JIT)(?s:.*)", "", soft ? "M|0:0|0:0" : "P|0:0|" );
-				Add( "a(?[ [a-z] & [aeiou] ])", "a", "P|0:1|" ); Add( "(?[ [a-z] & [aeiou] ])+X", "ae", "X||UnsupportedMatchMode@0" );
+				Add( "a(?[ [a-z] & [aeiou] ])", "a", "P|0:1|" ); Add( "(?[ [a-z] & [aeiou] ])+X", "ae", "P|0:2|" );
 				Add( "(?s:.{0,2})", "a", ( p & 1 ) == 0 ? "X||UnsupportedMatchMode@0" : soft ? "M|0:1|0:1" : "P|0:1|" );
 				Add( "(*NO_JIT)(?s:.{0,2})", "a", soft ? "M|0:1|0:1" : "P|0:1|" ); Add( "a(?=b)", "a", "X||UnsupportedMatchMode@0" );
 				Add( "a.", "a", "X||InvalidMatchOptions@0", endAnchored: true );

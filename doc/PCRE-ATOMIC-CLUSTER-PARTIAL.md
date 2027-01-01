@@ -9,11 +9,10 @@ sequences, alternatives, captures, classes and ordinary repetition. Existing
 source, expansion and runtime limits remain authoritative.
 
 Admission follows the entire owned source tree, including unused alternatives.
-Atomic/repeat wrappers preserve nullable, ALLANY and expression facts. The raw
-bounded greedy ALLANY and quantified-expression gates therefore also apply
-inside atomic and possessive forms. Assertions, anchors/boundaries, references,
-calls, conditions, cuts, marks, script runs and match-start reset remain deferred
-for partial calls. Complete-only calls retain their previous behavior.
+Atomic and possessive forms preserve the [raw bounded wildcard restriction](PCRE-ATOM-REPEAT-PARTIAL.md)
+and the [extended-class dispatch rules](PCRE-EXTENDED-CLASS-PARTIAL.md).
+The [internal contract](PCRE-INTERNAL-CONTRACT.md) tracks later operations.
+Complete-only calls retain their previous behavior.
 
 The 25-type internal declaration snapshot and public GNU API are unchanged.
 Partial ranges own original byte/code-unit coordinates and contain no completed
@@ -68,7 +67,7 @@ call's start offset; the word executor uses its existing validation window.
 Partial JIT preserves its full-prefix regional-indicator context. Nonzero starts
 inside an RI run therefore have separate native dispatch controls.
 
-Existing FirstLine, raw bounded ALLANY, quantified-expression, EndAnchored and
+Existing FirstLine, raw bounded ALLANY, EndAnchored and
 byte-extension boundaries remain in force. Invalid modes, unsupported trees and
 invalid EndAnchored combinations return before subject-span access; strict UTF
 and start validation run before execution. [Admission details](PCRE-ATOM-REPEAT-PARTIAL.md)

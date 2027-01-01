@@ -142,6 +142,7 @@ internal sealed class PcreByteProgramCompiler {
 	private bool hasCommit;
 	private int pathMarkSlot = -1;
 	private readonly bool hasThen;
+	private readonly IReadOnlySet<PcreByteNode>? allAnyAtoms;
 	private readonly bool hasNamedSkip;
 	private ThenTarget? thenTarget;
 	private readonly record struct ThenTarget( int Mark, bool HasNext );
@@ -151,7 +152,8 @@ internal sealed class PcreByteProgramCompiler {
 	internal PcreByteProgramCompiler( CancellationToken cancellationToken, bool utf8, bool matchInvalidUtf,
 		PcreByteNewline newline, bool bsrAnyCrLf, bool notEmpty, bool notEmptyAtStart, bool ucp, bool hasThen = false, bool hasNamedSkip = false,
 		bool turkishCasing = false, bool noAutoPossess = false, bool noStartOptimize = false, bool noDotStarAnchor = false,
-		bool partialExecution = false ) {
+		bool partialExecution = false, IReadOnlySet<PcreByteNode>? allAnyAtoms = null ) {
+		this.allAnyAtoms = allAnyAtoms;
 		this.cancellationToken = cancellationToken;
 		this.utf8 = utf8;
 		this.ucp = ucp;
@@ -2810,7 +2812,7 @@ internal sealed class PcreByteProgramCompiler {
 		if ( mark < 0 ) { mark = AllocateMark(); }
 		Emit( PcreByteOpcode.Mark, mark );
 		compileWork.Push( () => {
-			if ( repeat.Greedy && PcrePartialAdmission.IsAllAnyAtom( repeat.Child, utf8, cancellationToken: cancellationToken ) ) {
+			if ( repeat.Greedy && allAnyAtoms?.Contains( repeat.Child ) == true ) {
 				instructions[bodyStart + 1] = instructions[bodyStart + 1] with { SuppressEmptyPartial = true };
 			}
 			var loopProgress = Emit( PcreByteOpcode.Progress, mark );

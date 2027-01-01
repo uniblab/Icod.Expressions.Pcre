@@ -1,6 +1,6 @@
 # PCRE development roadmap
 
-The next priority is partial matching for **repeated extended character classes**.
+The next priority is **anchored partial matching with left context**.
 The [standalone audit](PCRE-STANDALONE-AUDIT.md) records what compiled and
 ran at [`e008a1f`](https://github.com/uniblab/Icod.Expressions.Pcre/commit/e008a1f4fbe098dcef7c8997fb4233af775f5acc).
 The [complete-match profile](PCRE-SUPPORTED-PROFILES.md) defines the current
@@ -21,35 +21,36 @@ Publishing a particular mode requires a documented public contract for it.
 Additional input widths and a managed JIT are outside the current plan.
 References to JIT below describe the pinned native comparison engine.
 
+## Repeated extended classes
+
+[Soft and Hard partial matching](PCRE-EXTENDED-CLASS-PARTIAL.md) now covers
+direct and grouped repeats in both class syntaxes. The [independent corpus](../tests/Pcre/Native/extended-class-partial.queries)
+contains 816 calls across four profiles. Both repeated patterns from the
+[audit](PCRE-STANDALONE-AUDIT.md#first-reproducible-limitation) return
+`[0,2)` on the truncated input in both modes. Raw bounded greedy wildcards
+and cases where native class simplification is uncertain retain interpreter
+restrictions.
+
 ## Next pull request
 
-**Test repeated extended classes in both partial modes.**
-The [four examples](PCRE-STANDALONE-AUDIT.md#first-reproducible-limitation)
-separate a repeated class expression from an ordinary class repeat. Complete
-matching already handles the examples. The shared
-[admission check](../src/Pcre/PcrePartialAdmission.cs) currently declines a
-partial plan even when an enclosing group carries the quantifier.
+**Qualify anchored partial searches that depend on left context.**
+Begin with [the two empty-input controls](PCRE-ANCHOR-BOUNDARY-PARTIAL.md#left-context-and-interpreter-start-study).
+For the interpreter, `(*NO_JIT)\Aa` can fail the initial unit check before
+the matcher reaches the end of the subject. Disabling start optimization
+lets the matcher report a partial. The current [dispatch guards](../src/Pcre/PcreCompiledPartial.cs)
+require disabled start optimization for that family.
 
-1. Record independent [native results](../tests/Pcre/Native/partial-contract.md)
-   for direct and grouped repeats in all four modes. Compare complete, Soft
-   and Hard calls, and distinguish interpreter from JIT results. Include
-   truncated input, empty input, nonzero starts and a complete alternative
-   after a possible partial.
-2. Compare Perl-style class expressions with the alternate class syntax.
-   Include greedy, lazy, bounded and unbounded forms, an unquantified
-   control, an ordinary repeated class and an expression that covers
-   every unit. Check how simplification affects the end-of-input decision.
-3. Extend [the regression suite](../tests/Pcre/PcreAtomRepeatPartialTests.cs)
-   before changing admission. Check the [byte program](../src/Pcre/PcreByteCompiler.cs)
-   and [word lowering](../src/Pcre/PcreWordPartialLowering.cs) independently.
-   Admit only the forms whose outcomes are established. Keep explicit
-   `UnsupportedMatchMode` tests for the rest.
+1. Record complete, Soft and Hard native results for absolute start and
+   word boundaries followed by literals, classes and nullable branches.
+   Separate compile-time anchoring, call-time anchoring and native JIT.
+2. Compare empty subjects, nonzero starts, adjacent multibyte characters
+   and the end of a slice. Check validation order and original-unit ranges
+   for all four profiles.
+3. Narrow the guard only where the byte and word searches preserve native
+   candidate selection. Keep diagnostics before subject access elsewhere.
+   Check cancellation, resource limits, complete searches and reuse.
 
-For each case, check the result kind and the original-unit range. Compare
-captures and marks on success and exact diagnostics on failure. Test
-malformed input, cancellation, work exhaustion and reuse. Preserve complete
-search behavior and the existing raw bounded wildcard restrictions. Record
-unresolved native differences separately from managed defects.
+After that, isolate optimized unanchored `FirstLine` searches.
 
 ## Sequence toward 1.0
 
@@ -59,7 +60,7 @@ until the public API and package have been exercised by independent clients.
 
 | Order | Work | Exit criteria |
 |---|---|---|
-| 1. Partial matching (P13) | Start with the class study above. Then isolate anchored left-context filtering, optimized unanchored `FirstLine`, bounded raw wildcards and consumption after end assertions. | For each [dispatch restriction](../src/Pcre/PcreCompiledPartial.cs), compare original spans and error priority against the native engine. Document any retained restriction with a negative test. |
+| 1. Partial matching (P13) | Qualify anchored left-context filtering, optimized unanchored `FirstLine`, bounded raw wildcards and consumption after end assertions. | For each [dispatch restriction](../src/Pcre/PcreCompiledPartial.cs), compare original spans and error priority against the native engine. Document any retained restriction with a negative test. |
 | 2. Byte and UTF-8 conformance (P00–P09) | Review start selection, malformed fragments, offsets and option combinations against the [Grep fixtures](../tests/Pcre/PcreGrepConsumerFixtureTests.cs). | Record reduced examples for mismatches. Check ASCII `\d` and `(?-aD)`, UTF/UCP, NUL data, CRLF, nonzero starts and exact capture bytes. Resolve or explicitly bound the issues below. |
 | 3. Iteration (P13) | Add successive matches with an anchored nonempty retry at the same position after an empty match. Define advancement after a failed retry. | Compare the entire ordered sequence, including terminal empty matches, CRLF, multibyte scalars, malformed fragments and reset starts. Prove termination and test cancellation and work limits. |
 | 4. Substitution (P13) | Build numbered and named replacement on iteration. Define escaping, unmatched groups, duplicate names, output limits and error positions. | Verify exact output in original units, bounded growth and predictable failure for invalid references, exhausted budgets and cancellation. |

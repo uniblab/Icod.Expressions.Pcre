@@ -6,7 +6,7 @@ The GNU/POSIX engines remain in that repository.
 
 The engine matches raw bytes, UTF-8, raw 16-bit units and UTF-16. See the
 [supported profiles](doc/PCRE-SUPPORTED-PROFILES.md) and
-[partial matching notes](doc/PCRE-TERMINAL-SCRIPT-PARTIAL.md) for the covered
+[partial matching notes](doc/PCRE-EXTENDED-CLASS-PARTIAL.md) for the covered
 cases and limitations. The [compiled API](doc/PCRE-INTERNAL-API.txt) remains
 internal. This development phase produces no packages or releases.
 
