@@ -63,6 +63,7 @@ internal sealed record PcreByteScalarSet(
 	internal PcreByteScalarSetSource Source { get; init; }
 	internal int SourceLiteral { get; init; } = -1;
 	internal int SourceMemberCount { get; init; }
+	internal int CasePairLiteral { get; init; } = -1;
 }
 
 internal enum PcreScalarSetOperation { Operand, Not, And, Or, Subtract, Xor }
@@ -81,6 +82,9 @@ internal sealed record PcreByteClass(
 	PcreByteSet Set, bool ExplicitNewline = false, PcreByteClassPrefix PrefixKind = PcreByteClassPrefix.None
 ) : PcreByteNode {
 	internal bool IsEmptySource { get; init; }
+	internal int SourceLiteral { get; init; } = -1;
+	internal int CasePairLiteral { get; init; } = -1;
+	internal bool? StartBitmap { get; init; } = false;
 	internal bool PrefixAny => PrefixKind is PcreByteClassPrefix.Atom
 		or PcreByteClassPrefix.Exact or PcreByteClassPrefix.AnyProperty;
 }

@@ -26,6 +26,8 @@
 		<EmbeddedResource Include="Pcre/Native/wider-assertion-partial.txt" LogicalName="Icod.Expressions.Tests.Pcre.WiderAssertionProtocols" />
 		<EmbeddedResource Include="Pcre/Native/assertion-partial.queries" LogicalName="Icod.Expressions.Tests.Pcre.AssertionQueries" />
 		<EmbeddedResource Include="Pcre/Native/assertion-partial.txt" LogicalName="Icod.Expressions.Tests.Pcre.AssertionProtocols" />
+		<EmbeddedResource Include="Pcre/Native/anchored-start-partial.queries" LogicalName="Icod.Expressions.Tests.Pcre.AnchoredStartQueries" />
+		<EmbeddedResource Include="Pcre/Native/anchored-start-partial.txt" LogicalName="Icod.Expressions.Tests.Pcre.AnchoredStartProtocols" />
 		<EmbeddedResource Include="Pcre/Native/anchor-boundary-partial.queries" LogicalName="Icod.Expressions.Tests.Pcre.AnchorBoundaryQueries" />
 		<EmbeddedResource Include="Pcre/Native/anchor-boundary-partial.txt" LogicalName="Icod.Expressions.Tests.Pcre.AnchorBoundaryProtocols" />
 		<EmbeddedResource Include="Pcre/Native/atomic-cluster-partial.queries" LogicalName="Icod.Expressions.Tests.Pcre.AtomicClusterQueries" />

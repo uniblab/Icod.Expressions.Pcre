@@ -1,6 +1,6 @@
 namespace Icod.Expressions.Pcre;
 
-// Shared source proof used only to stop interpreted named-SKIP replay.
+// Source anchoring for interpreted named-SKIP replay and partial start study.
 internal static class PcreSourceStartAnchor {
 	private const int MaximumInstructions = 4096;
 

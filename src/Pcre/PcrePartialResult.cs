@@ -16,6 +16,7 @@ internal sealed record PcreWordPartialMatchResult( PcreWordMatch? Match, PcreWor
 
 // Call-local frontier only: no subject/span, captures or mutable pattern state is retained.
 internal sealed class PcrePartialState( PcrePartialMode mode, bool fixedLiteral ) {
+	internal bool RequiresStartUnit { get; init; }
 	internal int Start { get; private set; } = -1;
 	internal int Length { get; private set; }
 	internal bool Record( int start, int length ) {

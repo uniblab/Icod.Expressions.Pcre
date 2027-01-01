@@ -54,7 +54,8 @@ internal static class PcreByteCompiler {
 		var parser = new PcreByteParser( source, options, settings, cancellationToken );
 		try {
 			var root = parser.Parse();
-			var partialPlan = PcrePartialAdmission.Analyze( root, cancellationToken, settings.Utf8 );
+			var partialPlan = PcrePartialAdmission.Analyze( root, cancellationToken, settings.Utf8, word: false,
+				ucp: settings.Ucp, studyStart: parser.HasPartialStartContext && !settings.NoStartOptimize );
 			PcreByteProgram CompileProgram( bool partialExecution ) => new PcreByteProgramCompiler(
 				cancellationToken, settings.Utf8, options.MatchInvalidUtf, settings.Newline,
 				settings.BsrAnyCrLf, settings.NotEmpty, settings.NotEmptyAtStart, settings.Ucp, parser.HasThen, parser.HasNamedSkip,

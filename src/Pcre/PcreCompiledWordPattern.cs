@@ -870,6 +870,7 @@ internal sealed partial class PcreCompiledWordPattern {
 			acceptedMarks?.Clear();
 			cutCaptures?.Clear();
 			if ( !Step() ) { return Exhausted(); } // Candidate admission.
+			if ( candidate == input.Length && partialState?.RequiresStartUnit == true ) { return new( null, null ); }
 			if ( firstLine && !anchored && !( candidate == forcedFirstLineStart && firstLineSkipBypassesWindow ) ) {
 				while ( firstLinePosition < candidate ) {
 					if ( !Step() ) { return Exhausted(); } // Inspect an intervening original unit/scalar.
