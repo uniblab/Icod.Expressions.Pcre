@@ -6,11 +6,12 @@ checkpoint from PR #293; previous byte/shared declarations and defaults are
 retained. The [supported profiles](PCRE-SUPPORTED-PROFILES.md) freeze the
 internal complete-match behavior after #403.
 
-PR CI compares the built snapshot on net8.0/Linux x64. Main/release retain
-broader validation. Declaration, nullability, diagnostic-value and default
-changes require an explicit snapshot review. The [literal partial extension](PCRE-LITERAL-PARTIAL.md) adds separate operation
-methods and result types while retaining complete signatures/defaults and
-prior diagnostic values. The [finite-regex extension](PCRE-REGEX-PARTIAL.md) widens operation admission without changing this snapshot. The [atom/repeat extension](PCRE-ATOM-REPEAT-PARTIAL.md) retains those declarations. Both PCRE surfaces remain internal.
+Run the [snapshot comparison](PCRE-STANDALONE-AUDIT.md#repeat-the-checks)
+separately from the standalone build and test workflow. Review declaration,
+nullability, diagnostic value and default changes explicitly. The internal
+[partial operation](PCRE-STANDALONE-AUDIT.md#partial-searches) extends the
+patterns accepted by `MatchPartial` without changing the complete-search
+signatures.
 
 ## Declaration scope
 
@@ -21,7 +22,7 @@ prior diagnostic values. The [finite-regex extension](PCRE-REGEX-PARTIAL.md) wid
 | Byte results/diagnostics | PcreByteMatchResult, PcreByteMatch, PcreByteCapture, PcreByteDiagnostic, PcreByteDiagnosticCode |
 | Word results/diagnostics | PcreWordMatchResult, PcreWordMatch, PcreWordCapture, PcreWordDiagnostic, PcreWordDiagnosticCode |
 | Shared | PcreCaptureInfo, PcreMatchPolicy, PcrePartialMode, PcrePartialMatchKind |
-| Literal partial results | PcreBytePartialMatchResult, PcreWordPartialMatchResult |
+| Partial results | PcreBytePartialMatchResult, PcreWordPartialMatchResult |
 
 The snapshot includes declared public constructors, properties, fields, events
 and methods, including generated record members. It also includes internal
@@ -43,15 +44,15 @@ PCRE types are recorded. The snapshot header excludes assembly version.
 | Captures | Group zero is the reported range; null is unset and zero length is empty. Explicitly permitted assertion backslash-K may reverse reported endpoints. Byte and word coordinates remain distinct. |
 | Metadata | CaptureCount excludes group zero. Names use ordinal order. GetGroupNumbers is ascending; duplicate-name lookup uses native registration order and first participating capture. Marks retain width-native identity. |
 | Match policy | Six per-call restrictions combine with compiled/source policies. Byte compiled defaults are option fields; word compiled defaults use Policy. |
-| Partial | MatchPartial requires supported literal or regex admission and Soft/Hard mode, including qualified atomic/possessive, newline/grapheme, anchor/boundary/reset, bounded ordinary/non-atomic/nested/reset assertion forms and qualified references/calls/recursion. Complete, partial, no-match and diagnostic results are distinct; a partial owns only a width-native range, including qualified nullable EOF frontiers. EndAnchored is invalid; optimized unanchored regex FirstLine, raw bounded greedy ALLANY JIT, quantified expressions, anchored-interpreter left-context study, optimized/JIT end-assertion tails, assertions/references/calls without NoStartOptimize/interpreter dispatch, wider regex and byte-only extensions remain gated. |
+| Partial | `MatchPartial` accepts Soft or Hard mode on eligible patterns. Complete, partial, no match and diagnostic results are distinct. A partial owns only an original-unit range, which may be empty. The [dispatch checks](../src/Pcre/PcreCompiledPartial.cs) enforce the per-operation restrictions for both widths. |
 | Work | MatchWorkLimit defaults to 1,000,000 and must be positive. Both executors retain the shared 1,024 runtime frame ceiling. Native resource counters are independent. |
 | Source/lookbehind limits | Byte MaxPatternLength defaults to null and MaxVarLookbehind to 255. Word MaxPatternLength defaults to 4,096 with that hard source cap and a fixed 255-character variable-behind ceiling; bounded lowering remains explicit. |
 | Cancellation/ownership | Compile/Match propagate OperationCanceledException. Interrupted patterns can be reused. Compiled source and result metadata survive later caller-buffer changes and subsequent matches; concurrent calls require stable input and appropriate observer synchronization. |
 | Diagnostics | Both distinct enums/shapes are snapshotted. Feature tests pin owning positions and priority; managed opener positions are not equated to native end-of-token offsets. |
 
 The [four-mode source/caller inventory](PCRE-FOUR-MODE-ADMISSION.md),
-[profile manifest](PCRE-SUPPORTED-PROFILES.json), feature suites and package
-records provide behavioral evidence independent of declaration inspection.
+[profile manifest](PCRE-SUPPORTED-PROFILES.json), feature suites and
+[smoke records](../samples/PackageSmoke/README.md) provide behavioral evidence independent of declaration inspection.
 Public APIs, wider regex partial matching, iteration, substitution, performance closure
 and consumer migration follow the [delivery gates](PCRE-SUPPORTED-PROFILES.md#public-delivery-exit-criteria).
 
@@ -80,3 +81,9 @@ return checkpoints and bounded recursive frames. References/calls and DEFINE
 declarations require NoStartOptimize and interpreter dispatch. Native resource
 counters remain independent; unproductive cycles retain controlled product
 depth/work diagnostics.
+
+[Conditions](PCRE-CONDITION-PARTIAL.md), [cuts and marks](PCRE-CUT-MARK-PARTIAL.md)
+and [terminals and script runs](PCRE-TERMINAL-SCRIPT-PARTIAL.md) extend the same
+operation. They require `NoStartOptimize` and interpreter dispatch. The
+[shared admission check](../src/Pcre/PcrePartialAdmission.cs) still excludes
+repeated extended-class expressions, including those inside repeated groups.

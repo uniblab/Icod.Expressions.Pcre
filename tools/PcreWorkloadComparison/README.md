@@ -1,6 +1,6 @@
 # PCRE workload comparison probe
 
-This unpackaged tool reproduces the seven PCRE inputs from `Icod.Grep` 1.6.0 at commit `2ef1c11f11b77eb876242eb0c92a88d20857db64`. It compiles the pinned PCRE.NET 1.6.0 native matcher and the internal `Icod.Expressions` byte matcher, compares every pattern and record's source-byte match span, and verifies the selected-record and match counts before it measures anything.
+This unpackaged tool reproduces the seven PCRE inputs from `Icod.Grep` 1.6.0 at commit `2ef1c11f11b77eb876242eb0c92a88d20857db64`. It compiles the pinned PCRE.NET 1.6.0 native matcher and the internal `Icod.Expressions.Pcre` byte matcher, compares every pattern and record's source-byte match span, and verifies the selected-record and match counts before it measures anything.
 
 Run a quick correctness check locally in Debug:
 
@@ -23,7 +23,7 @@ dotnet run --project tools/PcreWorkloadComparison/PcreWorkloadComparison.csproj 
 
 `--steps` verifies the same full source-byte results first, then counts the internal match-work steps separately for selected and unselected records. It reports no timings: the observer runs on every step and changes execution cost. The mode is restricted to these two workloads, which do not use the unobserved byte-search shortcuts. The counts describe this fixed corpus and matcher version, not a performance threshold.
 
-Add `--smoke` after the workload name to check the diagnostic accounting on 64 records; Linux x64 Staging CI runs this bounded form. Omit it when collecting the full diagnostic.
+Add `--smoke` after the workload name to check the diagnostic accounting on 64 records. Omit it when collecting the full diagnostic. Run the probe separately from the [standalone workflow](../../.github/workflows/main.yaml).
 
 Progress and failures go to stderr; JSON Lines output goes to stdout. The host line records the runtime, OS, architecture and reference options. Each workload line records count, byte volume, pattern count, selection totals and, in measure mode, per-engine mean elapsed milliseconds and thread allocations. Re-run on the same host under a controlled load before deciding measured thresholds. The probe uses already framed records and compiled patterns, so its timings are **matcher-component timings**, not Grep command timings and not directly comparable to the published Grep 1.6.0 command benchmark numbers.
 
