@@ -1,6 +1,6 @@
 # PCRE development roadmap
 
-The next priority is **anchored partial matching with left context**.
+The next priority is **optimized unanchored `FirstLine` partial searches**.
 The [standalone audit](PCRE-STANDALONE-AUDIT.md) records what compiled and
 ran at [`e008a1f`](https://github.com/uniblab/Icod.Expressions.Pcre/commit/e008a1f4fbe098dcef7c8997fb4233af775f5acc).
 The [complete-match profile](PCRE-SUPPORTED-PROFILES.md) defines the current
@@ -31,26 +31,36 @@ contains 816 calls across four profiles. Both repeated patterns from the
 and cases where native class simplification is uncertain retain interpreter
 restrictions.
 
+## Anchored partial searches with left context
+
+The [anchored start checks](PCRE-ANCHOR-BOUNDARY-PARTIAL.md#left-context-and-interpreter-start-study)
+now distinguish a required first unit from a bitmap of possible starts.
+For empty input, the optimized interpreter returns no match for
+`(*NO_JIT)\Aa` and a partial for `(*NO_JIT)\A[aeiou]`. The
+[1,608 reference calls](../tests/Pcre/Native/anchored-start-partial.queries)
+cover complete, Soft and Hard searches in all four profiles, including
+word boundaries at nonzero starts. Unresolved prefixes such as
+`\b[\p{L}a]` still require disabled start optimization under interpreter
+anchoring. The [regression suite](../tests/Pcre/PcreAnchorBoundaryPartialTests.cs)
+checks that these calls fail before subject access.
+
 ## Next pull request
 
-**Qualify anchored partial searches that depend on left context.**
-Begin with [the two empty-input controls](PCRE-ANCHOR-BOUNDARY-PARTIAL.md#left-context-and-interpreter-start-study).
-For the interpreter, `(*NO_JIT)\Aa` can fail the initial unit check before
-the matcher reaches the end of the subject. Disabling start optimization
-lets the matcher report a partial. The current [dispatch guards](../src/Pcre/PcreCompiledPartial.cs)
-require disabled start optimization for that family.
+**Qualify optimized unanchored `FirstLine` partial searches.**
+The [current guard](../src/Pcre/PcreCompiledPartial.cs) admits regex
+partials with `FirstLine` when start optimization is disabled, `(*NO_JIT)`
+is present or the search is anchored. Keep those cases as controls.
 
-1. Record complete, Soft and Hard native results for absolute start and
-   word boundaries followed by literals, classes and nullable branches.
-   Separate compile-time anchoring, call-time anchoring and native JIT.
-2. Compare empty subjects, nonzero starts, adjacent multibyte characters
-   and the end of a slice. Check validation order and original-unit ranges
-   for all four profiles.
-3. Narrow the guard only where the byte and word searches preserve native
-   candidate selection. Keep diagnostics before subject access elsewhere.
-   Check cancellation, resource limits, complete searches and reuse.
+1. Compare complete, Soft and Hard results across all four profiles with
+   native JIT, interpreter and disabled start optimization. Include a missing
+   required first unit before the first newline and a match only after it.
+2. Vary the requested offset, newline convention, trailing CR, and UTF
+   characters adjoining the newline. Separate the last permitted candidate
+   from the end of a match that crosses the line.
+3. Check capture rollback, partial ranges, invalid options, work limits
+   and cancellation. Narrow the guard only for qualified cases.
 
-After that, isolate optimized unanchored `FirstLine` searches.
+Bounded greedy raw wildcards and consumption after end assertions follow.
 
 ## Sequence toward 1.0
 
@@ -60,7 +70,7 @@ until the public API and package have been exercised by independent clients.
 
 | Order | Work | Exit criteria |
 |---|---|---|
-| 1. Partial matching (P13) | Qualify anchored left-context filtering, optimized unanchored `FirstLine`, bounded raw wildcards and consumption after end assertions. | For each [dispatch restriction](../src/Pcre/PcreCompiledPartial.cs), compare original spans and error priority against the native engine. Document any retained restriction with a negative test. |
+| 1. Partial matching (P13) | Qualify optimized unanchored `FirstLine`, bounded raw wildcards and consumption after end assertions. | For each [dispatch restriction](../src/Pcre/PcreCompiledPartial.cs), compare original spans and error priority against the native engine. Document any retained restriction with a negative test. |
 | 2. Byte and UTF-8 conformance (P00–P09) | Review start selection, malformed fragments, offsets and option combinations against the [Grep fixtures](../tests/Pcre/PcreGrepConsumerFixtureTests.cs). | Record reduced examples for mismatches. Check ASCII `\d` and `(?-aD)`, UTF/UCP, NUL data, CRLF, nonzero starts and exact capture bytes. Resolve or explicitly bound the issues below. |
 | 3. Iteration (P13) | Add successive matches with an anchored nonempty retry at the same position after an empty match. Define advancement after a failed retry. | Compare the entire ordered sequence, including terminal empty matches, CRLF, multibyte scalars, malformed fragments and reset starts. Prove termination and test cancellation and work limits. |
 | 4. Substitution (P13) | Build numbered and named replacement on iteration. Define escaping, unmatched groups, duplicate names, output limits and error positions. | Verify exact output in original units, bounded growth and predictable failure for invalid references, exhausted budgets and cancellation. |
@@ -204,8 +214,8 @@ Next: remaining assertion shapes, then references/calls/conditions/cuts.
 The [anchor/boundary operation](PCRE-ANCHOR-BOUNDARY-PARTIAL.md) admits the new
 zero-width forms through existing executors. End assertions, CRLF ambiguity,
 JIT/interpreter boundary EOF checks and original-candidate reset frontiers have
-reduced native evidence. A conservative anchored-interpreter left-context
-family requires NoStartOptimize pending start-study qualification. End-assertion
+reduced native evidence. The [later start checks](PCRE-ANCHOR-BOUNDARY-PARTIAL.md#left-context-and-interpreter-start-study)
+narrow the original anchored-interpreter restriction. End-assertion
 tails additionally require interpreter dispatch. Complete
 calls, capture rollback and resources retain their contracts. The suite adds
 9,953 tests; combined focused qualification is 60,243. A new 256-protocol

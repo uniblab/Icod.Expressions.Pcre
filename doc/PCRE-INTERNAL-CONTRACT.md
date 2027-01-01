@@ -62,7 +62,9 @@ without changing these declarations.
 
 The [anchor/boundary/reset operation](PCRE-ANCHOR-BOUNDARY-PARTIAL.md) preserves
 original-candidate frontier ranges independently of reported match-start resets,
-with explicit native EOF, reverse-context and start-study qualification.
+including word boundaries at nonzero offsets. The [anchored interpreter](PCRE-ANCHOR-BOUNDARY-PARTIAL.md#left-context-and-interpreter-start-study)
+can reject a missing initial unit before evaluating a boundary. Unresolved
+start checks still require `NoStartOptimize` for that dispatch.
 
 The [ordinary assertion operation](PCRE-ASSERTION-PARTIAL.md) qualifies positive/negative
 lookahead and lookbehind through existing frames, including bounded reverse

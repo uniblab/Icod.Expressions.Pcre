@@ -120,6 +120,7 @@ internal sealed partial class PcreByteParser {
 	internal bool HasThen { get; private set; }
 	internal bool HasNamedSkip { get; private set; }
 	internal bool HasNonAtomicAccept { get; private set; }
+	internal bool HasPartialStartContext { get; private set; }
 
 	private bool HasAsciiRestriction( AsciiRestriction restriction ) =>
 		( asciiRestrictions & restriction ) != AsciiRestriction.None;
@@ -363,7 +364,10 @@ internal sealed partial class PcreByteParser {
 						wordSource is not null && !utf8 )
 					: ranges.ToArray(), predicates.ToArray(), negated,
 					explicitNewline && !( negated && sourceTermCount == 1 && soleLiteral ) ) {
-					Source = sourceKind, SourceLiteral = sourceLiteral, SourceMemberCount = sourceTermCount
+					Source = sourceKind, SourceLiteral = sourceLiteral, SourceMemberCount = sourceTermCount,
+					CasePairLiteral = !negated && ranges.Count == 2 && predicates.Count == 0
+						&& ranges[0].Start == ranges[0].End && ranges[1].Start == ranges[1].End
+						&& IsAsciiCasePair( ranges[0].Start, ranges[1].Start ) ? ranges[0].Start : -1
 				};
 			}
 			var first = quoting ? ParseQuotedLiteral() : ParseUtf8BracketItem( openingOffset );
@@ -486,10 +490,15 @@ internal sealed partial class PcreByteParser {
 		return false;
 	}
 
+	private static bool IsAsciiCasePair( int first, int second ) =>
+		( first ^ second ) == 32 && ( first | 32 ) is >= 'a' and <= 'z';
+
 	private PcreByteNode ParseBracket( int openingOffset ) {
 		var negated = ParseClassNegation();
 		var quoting = false;
 		var hasItem = false;
+		var firstLiteral = -1;
+		var casePair = false;
 		var sourceTermCount = 0;
 		var soleLiteral = false;
 		var explicitNewline = false;
@@ -517,8 +526,13 @@ internal sealed partial class PcreByteParser {
 				var prefixKind = singletonNegation || members == PcreByteSet.AllBytes && !xclassProperty
 					? PcreByteClassPrefix.Exact
 					: propertyPrefix || members == PcreByteSet.AllBytes ? PcreByteClassPrefix.Atom : PcreByteClassPrefix.Bitmap;
-				return new PcreByteClass( members, explicitNewline && !singletonNegation,
-					prefixKind );
+				// Preserve source shape before a singleton, case pair and general
+				// bracket become indistinguishable in a folded membership bitmap.
+				return new PcreByteClass( members, explicitNewline && !singletonNegation, prefixKind ) {
+					SourceLiteral = !negated && sourceTermCount == 1 ? firstLiteral : -1,
+					CasePairLiteral = !negated && sourceTermCount == 2 && casePair ? firstLiteral : -1,
+					StartBitmap = xclassProperty && bitmapSource ? null : prefixKind == PcreByteClassPrefix.Bitmap
+				};
 			}
 			var item = quoting ? QuotedBracketLiteral() : ParseBracketItem( ref specialScanCursor, ref nextClosingBracket );
 			SkipClassTrivia( ref quoting );
@@ -551,6 +565,10 @@ internal sealed partial class PcreByteParser {
 				set = set.Union( caseless ? CloseByteCase( range ) : range );
 			} else {
 				set = set.Union( item.Set );
+			}
+			if ( soleLiteral && item.Value is { } literal ) {
+				if ( sourceTermCount == 0 ) { firstLiteral = literal; }
+				else if ( sourceTermCount == 1 ) { casePair = IsAsciiCasePair( firstLiteral, literal ); }
 			}
 			hasItem = true;
 			sourceTermCount++;
@@ -687,13 +705,14 @@ internal sealed partial class PcreByteParser {
 			return value == (byte)'G' ? new PcreByteSearchStart() : new PcreByteMatchStartReset();
 		}
 		if ( value == (byte)'N' ) { return ParseNonNewlineEscape( offset, inBracket ); }
-		if ( value == (byte)'A' ) { return new PcreByteAnchor( true ); }
+		if ( value == (byte)'A' ) { HasPartialStartContext = true; return new PcreByteAnchor( true ); }
 		if ( value == (byte)'z' ) { return new PcreByteAnchor( false ); }
 		if ( value == (byte)'Z' ) { return new PcreByteEndBeforeFinalLf(); }
 		if ( value is (byte)'p' or (byte)'P' ) {
 			return ParseUnicodeProperty( offset, value == (byte)'P' );
 		}
 		if ( value == (byte)'b' || value == (byte)'B' ) {
+			HasPartialStartContext = true;
 			return new PcreByteWordBoundary( value == (byte)'b', ucp && !HasAsciiRestriction( AsciiRestriction.BackslashW ) );
 		}
 		if ( value is >= (byte)'0' and <= (byte)'9' ) { return ParseDecimalOrOctalEscape( value, offset, inBracket ); }
@@ -747,7 +766,7 @@ internal sealed partial class PcreByteParser {
 					: PcreByteScalarClassKind.VerticalSpace, negated );
 			}
 			var set = horizontal ? PcreByteSet.HorizontalSpace : PcreByteSet.VerticalSpace;
-			return new PcreByteClass( negated ? set.Complement() : set );
+			return new PcreByteClass( negated ? set.Complement() : set ) { StartBitmap = true };
 		}
 		if ( ( utf8 || ucp || classAlgebra || wordSource is not null ) && ( value is (byte)'d' or (byte)'D' ) ) {
 			var unicode = ucp && !HasAsciiRestriction( AsciiRestriction.BackslashD );
@@ -776,7 +795,7 @@ internal sealed partial class PcreByteParser {
 		if ( characterClass.HasValue ) {
 			if ( utf8 ) { throw Unsupported( offset ); }
 			return new PcreByteClass( characterClass.Value,
-				PrefixKind: inBracket ? PcreByteClassPrefix.None : PcreByteClassPrefix.Exact );
+				PrefixKind: inBracket ? PcreByteClassPrefix.None : PcreByteClassPrefix.Exact ) { StartBitmap = true };
 		}
 		var escaped = value switch {
 			(byte)'a' => 0x07,
@@ -969,7 +988,9 @@ internal sealed partial class PcreByteParser {
 		} );
 		var prefixKind = !prefixAny ? PcreByteClassPrefix.None
 			: property.Kind == PcreByteScalarClassKind.AnyScalar ? PcreByteClassPrefix.AnyProperty : PcreByteClassPrefix.Exact;
-		return new PcreByteClass( members, PrefixKind: prefixKind );
+		return new PcreByteClass( members, PrefixKind: prefixKind ) {
+			StartBitmap = property.Kind is PcreByteScalarClassKind.AsciiDigit or PcreByteScalarClassKind.AsciiWord or PcreByteScalarClassKind.AsciiSpace
+		};
 	}
 
 	private static PcreByteScalarClass? SpecialProperty( string name, bool negated ) {

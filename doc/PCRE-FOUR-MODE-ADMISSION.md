@@ -432,7 +432,8 @@ Later work added [atomic and cluster partials](PCRE-ATOMIC-CLUSTER-PARTIAL.md),
 [ordinary](PCRE-ASSERTION-PARTIAL.md) and [wider assertions](PCRE-WIDER-ASSERTION-PARTIAL.md),
 [references and calls](PCRE-REFERENCE-CALL-PARTIAL.md),
 [conditions](PCRE-CONDITION-PARTIAL.md), [cuts and marks](PCRE-CUT-MARK-PARTIAL.md),
-[terminals and script runs](PCRE-TERMINAL-SCRIPT-PARTIAL.md)
-and [repeated extended classes](PCRE-EXTENDED-CLASS-PARTIAL.md). Each extension
-retains its own limits. The [roadmap](PCRE-ROADMAP-STATUS.md#next-pull-request)
-prioritizes anchored left-context filtering.
+[terminals and script runs](PCRE-TERMINAL-SCRIPT-PARTIAL.md),
+[repeated extended classes](PCRE-EXTENDED-CLASS-PARTIAL.md) and
+[anchored left-context checks](PCRE-ANCHOR-BOUNDARY-PARTIAL.md#left-context-and-interpreter-start-study).
+Each extension retains its own limits. The [roadmap](PCRE-ROADMAP-STATUS.md#next-pull-request)
+prioritizes optimized unanchored `FirstLine` partial searches.

@@ -58,70 +58,85 @@ paths; errors discard any remembered frontier.
 
 ## Left context and interpreter start study
 
-Admission records whole-tree left-context and start-assertion facts independently
-of optional search optimization. The existing word compiler's validation window
-remains authoritative. The byte partial interpreter uses the corresponding
-one-scalar reverse-context window when a boundary or absolute-start assertion
-is present; its existing strict UTF validation remains unchanged. Grapheme RI
-context follows that window as well. No borrowed subject span survives a call.
+The pinned PCRE2 interpreter can rule out the candidate at the visible end
+before evaluating a boundary. This matters because observing missing input
+at a boundary can itself produce a partial result. Call-time `Anchored`
+selects the interpreter. Compiled `Anchored` alone keeps native partial JIT
+dispatch. With `(*NO_JIT)`, either a compiled anchor or a leading anchor on
+every alternative can trigger the interpreter's check.
 
-Pinned C evidence establishes a further start-study boundary. With optimization
-enabled, the anchored interpreter can reject a missing first unit before any VM
-EOF attempt: `(*NO_JIT)\Aa` against empty input returns no match, whereas
-`(*NO_JIT)(*NO_START_OPT)\Aa` reports a partial. This depends on first-unit and
-bitmap study, beyond the current partial contract.
+These controls use an empty subject at offset zero. Ranges use `start:length`.
 
-One conservative family therefore requires caller/source NoStartOptimize:
+| Pattern | Policy | Soft | Hard |
+|---|---|---|---|
+| `(*NO_JIT)\Aa` | Default | No match | No match |
+| `(*NO_JIT)(*NO_START_OPT)\Aa` | Default | Partial `0:0` | Partial `0:0` |
+| `(*NO_JIT)\A[aeiou]` | Default | Partial `0:0` | Partial `0:0` |
+| `\b[aeiou]` | Call-time anchor | No match | No match |
+| `\Ba` | Compiled anchor, JIT available | Partial `0:0` | Partial `0:0` |
+| `\Ba` | Call-time anchor | No match | No match |
+| `\b` | Call-time anchor | Partial `0:0` | Partial `0:0` |
+| `\B` | Call-time anchor | Complete `0:0` | Partial `0:0` |
+| `\A(?:a\|)` | Call-time anchor | Complete `0:0` | Partial `0:0` |
 
-- The owned tree contains a word boundary or absolute-start assertion; and
-- The call uses Anchored, or source NO_JIT combines with compiled anchoring or
-  any retained source start assertion.
+The [compiler](../src/Pcre/PcrePartialStartStudy.cs) tracks two independent
+facts about non-nullable patterns. All branches can require the same initial
+unit, or the interpreter can build a bitmap of possible starts. `\A` lets
+the literal check pass through but stops bitmap construction. `\b` and `\B`
+let both checks pass through. This explains why a vowel class after `\A`
+behaves differently from the same class after `\b`. An optional consuming
+prefix can remove a required literal. A group containing only a boundary
+leaves that literal available. Nullable roots retain their empty paths.
 
-The second source condition conservatively includes start assertions anywhere
-in the admitted tree. The guard applies before subject-span access and follows
-the invalid-mode/compilation/EndAnchored checks. It does not change complete
-matching. Compiled anchoring alone retains partial JIT dispatch. Unanchored
-NO_JIT boundary paths remain qualified. This joins the existing start-study
-work; it is not an approximation of a native bitmap.
+When either check requires a unit, both executors reject a candidate at
+the visible end after validating the start and subject and charging candidate
+work. With input remaining, ordinary matching still checks the actual units.
+For example, with a call-time anchor on `\b(a)X|(a)` at the `a` in `😀a`,
+Soft completes through group 2 and Hard reports a partial. Both ranges are
+`4:1` in UTF-8 and `2:1` in UTF-16. The preceding scalar is available only
+inside the supplied memory view. Invalid UTF and split-scalar starts retain
+their diagnostics even when the candidate would be rejected.
 
-A second family covers any possible consumption after an end assertion,
-including a later group/repeat iteration. It requires both NoStartOptimize and
-interpreter dispatch (source NO_JIT or call-time Anchored). This preserves common
-terminal forms such as `a$` while qualifying less usual forms such as `\zX`,
-`(*CRLF)(?m:$)a` and `(*CRLF)\b$X`. Reduced native JIT results still differ with start optimization disabled; the
-existing interpreter with study disabled supplies the bounded contract. Structural end/consumption
-facts follow groups, alternatives, atomic wrappers and repeat counts, without
-approximating native first-unit bitmaps. Guards reject the remaining family
-before subject access.
+If neither check can be decided, the optimized anchored interpreter returns
+`UnsupportedMatchMode` before accessing the subject. For example, use
+`NoStartOptimize` or `(*NO_START_OPT)` for `\b[\p{L}a]` under call-time
+anchoring. Other uncertain prefixes include some wide classes, leading
+multiline carets and zero-count repetitions. Disabling start optimization
+can change the result, as the first two controls illustrate.
 
-## Qualification and delivery
+Consumption after an end assertion, including a later group or repeat
+iteration, still requires both disabled start optimization and interpreter
+dispatch. This applies to `\zX`, `(*CRLF)(?m:$)a` and `(*CRLF)\b$X`.
+Terminal forms such as `a$` retain their existing behavior.
 
-The [new suite](../tests/Pcre/PcreAnchorBoundaryPartialTests.cs) adds 9,953 tests.
-Together with the earlier partial suites, focused qualification is 60,243 tests.
-It covers source/caller anchor and newline settings, eight compiled policy
-combinations and all 64 call masks, original-unit valid starts, UCP boundaries,
-reset captures, complete-only controls, exact work budgets, cancellation at every
-charged step, frame exhaustion, reuse, poisoned views and concurrent calls.
-Remaining admission and invalid-option checks run against unreadable memory.
+## Qualification and reproduction
 
-The independent pinned C oracle adds 928 supplementary protocols without
-changing the frozen corpus. The native bridge reproduces their status, defined
-ranges and completed capture vectors, including interpreter/JIT EOF behavior,
-start-study controls, eliminated boundary context and nonzero regional starts.
-Using the build from the [native reproduction instructions](../tests/Pcre/Native/partial-contract.md):
+The [original suite](../tests/Pcre/PcreAnchorBoundaryPartialTests.cs) covers
+anchor and newline settings, eight compiled policy combinations, all 64 call
+masks, UCP, reset captures, resource limits, cancellation, reuse and
+concurrent calls. Its independent supplement contains 928 protocols.
+
+The [anchored cases](../tests/Pcre/PcreAnchorBoundaryPartialTests.AnchoredStart.cs)
+add [1,608 native calls](../tests/Pcre/Native/anchored-start-partial.queries),
+536 each for complete, Soft and Hard matching. They cover all four profiles,
+source and caller controls, empty subjects, nonzero starts and multibyte
+neighbors. The native bridge reproduces the [C results](../tests/Pcre/Native/anchored-start-partial.txt).
+The managed comparison checks status, original-unit ranges and completed
+capture participation. Additional tests cover class folding, validation,
+slices and cancellation at the last charged step.
+
+Build the [pinned C oracle](../tests/Pcre/Native/partial-contract.md) and
+run these comparisons from the repository root with `partial-oracle` on `PATH`.
 
 ```sh
-./partial-oracle < tests/Pcre/Native/anchor-boundary-partial.queries > actual.txt
-diff -u tests/Pcre/Native/anchor-boundary-partial.txt actual.txt
+for name in anchor-boundary-partial anchored-start-partial
+do
+  partial-oracle < "tests/Pcre/Native/$name.queries" > actual.txt || exit 1
+  cmp "tests/Pcre/Native/$name.txt" actual.txt || exit 1
+done
 ```
 
-The [package consumer](../samples/PackageSmoke/PcreAnchorBoundaryPartialSmoke.cs)
-adds a required 256-protocol record with four view, eight cancellation and four
-reuse controls. All 43 distinct PCRE package records remain required, including
-the existing 256 atomic/cluster, 256 atom/repeat, 192 finite-regex, 136 literal
-and 347 word protocols. PR validation remains net8.0 on Linux x64; main/release
-retain their broader matrix. [CI policy](https://github.com/uniblab/Icod.Expressions/blob/63c417e5ccd4fe93b8563253d304b9df770b8a85/doc/CI-PR-NET8-LINUX.md)
-
-Next: bounded positive/negative lookahead and lookbehind partial execution,
-including their validation windows, capture rollback and EOF propagation.
-References, calls, conditions and cuts follow before iteration and substitution.
+The [smoke consumer](../samples/PackageSmoke/PcreAnchorBoundaryPartialSmoke.cs)
+checks the optimized `(*NO_JIT)\Aa` result in both partial modes and all
+four profiles. The [roadmap](PCRE-ROADMAP-STATUS.md#next-pull-request) tracks
+the remaining search restrictions.

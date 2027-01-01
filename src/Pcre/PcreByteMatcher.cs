@@ -270,6 +270,7 @@ internal static partial class PcreByteMatcher {
 						if ( start == input.Length || !commitBytes.Contains( input.Span[start] ) ) { continue; }
 					}
 					Step(); // Candidate start.
+					if ( start == input.Length && partialState?.RequiresStartUnit == true ) { return new( null, null ); }
 					var position = start;
 					var utfRepeatEnd = start;
 					var skipRestart = -1;
