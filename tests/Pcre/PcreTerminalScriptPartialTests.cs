@@ -229,11 +229,6 @@ public sealed class PcreTerminalScriptPartialTests {
 				Assert.Equal( PcreByteDiagnosticCode.InvalidMatchOptions, bp.MatchPartial( bytes.View, 0 ).Diagnostic?.Code ); Assert.Equal( PcreWordDiagnosticCode.InvalidMatchOptions, wp.MatchPartial( words.View, PcrePartialMode.Hard, new() { EndAnchored = true } ).Diagnostic?.Code );
 			}
 		}
-		foreach ( var shape in new[] { "(?[ [a] | [b] ])+", "(*script_run:(?[ [a] | [b] ])+)", "(?(VERSION>=99.0)(?[ [a] | [b] ])+|a(*ACCEPT))" } ) {
-			var source = "(*NO_JIT)(*NO_START_OPT)" + shape;
-			Assert.Equal( PcreByteDiagnosticCode.UnsupportedMatchMode, PcreByteCompiler.Compile( Encoding.UTF8.GetBytes( source ) ).Pattern!.MatchPartial( bytes.View, PcrePartialMode.Soft ).Diagnostic?.Code );
-			Assert.Equal( PcreWordDiagnosticCode.UnsupportedMatchMode, PcreWordSequenceCompiler.CompileSequence( source.AsMemory() ).Pattern!.MatchPartial( words.View, PcrePartialMode.Hard ).Diagnostic?.Code );
-		}
 	}
 	[Fact]
 	public void SelectedReturnsWithAcceptKeepWholeSourceDeferral() {

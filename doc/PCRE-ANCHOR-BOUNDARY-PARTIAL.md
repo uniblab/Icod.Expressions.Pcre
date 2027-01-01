@@ -9,10 +9,10 @@ previously qualified atoms, groups, alternatives and repetition. Source and
 caller newline, multiline, dollar-end-only, alternate-caret and UCP settings
 retain their meanings. Existing compiler and runtime limits remain in force.
 
-The whole owned tree still determines admission. Assertions, references, calls,
-conditions, cuts, marks and script runs remain deferred. The earlier optimized
-FirstLine, raw bounded greedy ALLANY, quantified-expression and byte-extension
-gates remain explicit. EndAnchored remains invalid for partial calls.
+The whole owned tree still determines admission. The [internal contract](PCRE-INTERNAL-CONTRACT.md)
+tracks later operations and [class repeats](PCRE-EXTENDED-CLASS-PARTIAL.md).
+The FirstLine and raw bounded greedy ALLANY restrictions still apply. EndAnchored remains invalid
+for partial calls.
 [Previous operation](PCRE-ATOMIC-CLUSTER-PARTIAL.md)
 
 No public API or selected internal declaration changes. The 25-type snapshot,

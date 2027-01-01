@@ -12,6 +12,8 @@
 	</ItemGroup>
 	<ItemGroup>
 		<Compile Include="../samples/PackageSmoke/Pcre*.cs" Link="PackageSmoke/%(Filename)%(Extension)" />
+		<EmbeddedResource Include="Pcre/Native/extended-class-partial.queries" LogicalName="Icod.Expressions.Tests.Pcre.ExtendedClassQueries" />
+		<EmbeddedResource Include="Pcre/Native/extended-class-partial.txt" LogicalName="Icod.Expressions.Tests.Pcre.ExtendedClassProtocols" />
 		<EmbeddedResource Include="Pcre/Native/cut-mark-partial.queries" LogicalName="Icod.Expressions.Tests.Pcre.CutMarkQueries" />
 		<EmbeddedResource Include="Pcre/Native/cut-mark-partial.txt" LogicalName="Icod.Expressions.Tests.Pcre.CutMarkProtocols" />
 		<EmbeddedResource Include="Pcre/Native/terminal-script-partial.queries" LogicalName="Icod.Expressions.Tests.Pcre.TerminalScriptQueries" />

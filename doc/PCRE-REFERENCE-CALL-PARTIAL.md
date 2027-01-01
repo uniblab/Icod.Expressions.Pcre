@@ -17,10 +17,10 @@ complete-mode admission and invalid-mode/EndAnchored priority are preserved.
 [Previous operation](PCRE-WIDER-ASSERTION-PARTIAL.md)
 
 The subsequent [condition operation](PCRE-CONDITION-PARTIAL.md) qualifies runtime
-and static conditions. Cuts, marks, ACCEPT/FAIL, script runs and quantified
-expressions remain deferred. DEFINE is a declaration and
-does not execute its body at the declaration site. Existing byte-only extension
-gates remain explicit. Unset-matching backreferences in lookbehind retain their
+and static conditions. See the [internal contract](PCRE-INTERNAL-CONTRACT.md)
+for later operations, including [extended-class repeats](PCRE-EXTENDED-CLASS-PARTIAL.md).
+DEFINE is a declaration. Its body does not run at the declaration site.
+Existing byte-only extension gates remain explicit. Unset-matching backreferences in lookbehind retain their
 existing native compile-time rejection.
 
 No public API or selected internal declaration changes. The 25-type snapshot,

@@ -24,10 +24,9 @@ This operation does not invent a managed success contract for that native error.
 Ordinary calls with ACCEPT and selected returns without ACCEPT remain admitted.
 [Existing ACCEPT contract](PCRE-WORD-ACCEPT.md)
 
-Quantified extended-class expressions remain independently deferred, including
-under script runs or unreachable arms. No public API or supported-profile
-expansion is introduced. The 25-type internal API snapshot, v1 158-source/55-
-caller profile and 19,808 frozen native protocols are unchanged.
+[Extended-class repeats](PCRE-EXTENDED-CLASS-PARTIAL.md) can participate in
+script runs. Dispatch checks cover the whole tree, including unreachable arms.
+The 25-type internal API snapshot, v1 158-source/55-caller profile and 19,808 frozen native protocols are unchanged.
 
 ## Terminal scope and EOF metadata
 

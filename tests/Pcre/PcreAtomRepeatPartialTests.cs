@@ -6,7 +6,7 @@ using Xunit;
 
 namespace Icod.Expressions.Tests.Pcre;
 
-public sealed class PcreAtomRepeatPartialTests {
+public sealed partial class PcreAtomRepeatPartialTests {
 	private static readonly (string Source, string Subject)[] Fixtures = [
 		("a.", "a"), ("a.", "ab"), ("a[bc]", "a"), ("a[bc]", "ac"), ("a[^bc]", "a"),
 		(@"a\d", "a"), (@"a\p{L}", "a"), (@"[\p{L}]+X", "ΣΣ"), (@"a\h", "a"),
@@ -58,13 +58,13 @@ public sealed class PcreAtomRepeatPartialTests {
 	private static PcreMatchPolicy Policy( int mask ) => new() { Anchored = ( mask & 1 ) != 0, EndAnchored = ( mask & 2 ) != 0, NotEmpty = ( mask & 4 ) != 0, NotEmptyAtStart = ( mask & 8 ) != 0, NotBol = ( mask & 16 ) != 0, NotEol = ( mask & 32 ) != 0 };
 	private static PcreByteOptions ByteOptions( int profile, int flags, bool context, int defaults = 0 ) => new() {
 		Utf8 = ( profile & 1 ) != 0, Caseless = ( flags & 1 ) != 0, CaselessRestricted = ( flags & 2 ) != 0, FirstLine = ( flags & 4 ) != 0, NoStartOptimize = ( flags & 8 ) != 0,
-		NoAutoPossess = ( flags & 16 ) != 0, NoDotStarAnchor = ( flags & 32 ) != 0, DotAll = ( flags & 64 ) != 0, Ucp = ( flags & 128 ) != 0,
+		NoAutoPossess = ( flags & 16 ) != 0, NoDotStarAnchor = ( flags & 32 ) != 0, DotAll = ( flags & 64 ) != 0, Ucp = ( flags & 128 ) != 0, AltExtendedClass = ( flags & 256 ) != 0,
 		AnyCrLfNewline = context, BsrAnyCrLf = context, Anchored = ( defaults & 1 ) != 0, EndAnchored = ( defaults & 2 ) != 0, NotEmpty = ( defaults & 4 ) != 0,
 		NotEmptyAtStart = ( defaults & 8 ) != 0, NotBol = ( defaults & 16 ) != 0, NotEol = ( defaults & 32 ) != 0
 	};
 	private static PcreWordOptions WordOptions( int profile, int flags, bool context, int defaults = 0 ) => new() {
 		Utf16 = ( profile & 1 ) != 0, Caseless = ( flags & 1 ) != 0, CaselessRestricted = ( flags & 2 ) != 0, FirstLine = ( flags & 4 ) != 0, NoStartOptimize = ( flags & 8 ) != 0,
-		NoAutoPossess = ( flags & 16 ) != 0, NoDotStarAnchor = ( flags & 32 ) != 0, DotAll = ( flags & 64 ) != 0, Ucp = ( flags & 128 ) != 0,
+		NoAutoPossess = ( flags & 16 ) != 0, NoDotStarAnchor = ( flags & 32 ) != 0, DotAll = ( flags & 64 ) != 0, Ucp = ( flags & 128 ) != 0, AltExtendedClass = ( flags & 256 ) != 0,
 		AnyCrLfNewline = context, BsrAnyCrLf = context, Policy = Policy( defaults )
 	};
 	private static ushort[] Units( string text, int profile ) => profile < 2
@@ -72,37 +72,34 @@ public sealed class PcreAtomRepeatPartialTests {
 	private static string Range( PcreByteCapture? value ) => value is { } r ? FormattableString.Invariant( $"{r.ByteIndex}:{r.ByteLength}" ) : "";
 	private static string Range( PcreWordCapture? value ) => value is { } r ? FormattableString.Invariant( $"{r.CodeUnitIndex}:{r.CodeUnitLength}" ) : "";
 	private static string Kind( PcrePartialMatchKind kind ) => kind switch { PcrePartialMatchKind.Complete => "M", PcrePartialMatchKind.Partial => "P", PcrePartialMatchKind.NoMatch => "N", _ => "X" };
-	private static PcreNativePartialProtocol Compare( string source, string subject, int profile, int mode, int flags = 0, bool context = false, int defaults = 0, int mask = 0, int start = 0 ) {
-		var deferredExpression = mode != 0 && ( source == "(?[ [a-z] & [aeiou] ])+X" || source == "(?[ [a] | ![a] ])*" );
+	private static PcreNativePartialProtocol Compare( string source, string subject, int profile, int mode, int flags = 0, bool context = false, int defaults = 0, int mask = 0, int start = 0, uint jit = 7 ) {
 		var rawBoundedSources = new[] { "(*CRLF)a.{1,2}", ".{0,2}", "(?s:.{0,2})", "(*NO_AUTO_POSSESS)(?s:.{0,2})", "(*NO_JIT)(?s:.{0,2})", "(?:.{0,2})", "(.{0,2})" };
 		var deferredRawDotAll = mode != 0 && ( profile & 1 ) == 0 && ( mask & 1 ) == 0
 			&& !source.Contains( "(*NO_JIT)", StringComparison.Ordinal ) && rawBoundedSources.Contains( source, StringComparer.Ordinal )
 			&& ( ( flags & 64 ) != 0 || source.Contains( "(?s:", StringComparison.Ordinal ) );
-		var native = PcreNative16Oracle.ExecutePartial( Units( source, profile ), Units( subject, profile ), profile, mode, (uint)start, jit: deferredRawDotAll || deferredExpression ? 0u : 7u, defaults: defaults, mask: mask,
+		var native = PcreNative16Oracle.ExecutePartial( Units( source, profile ), Units( subject, profile ), profile, mode, (uint)start, jit: deferredRawDotAll ? 0u : jit, defaults: defaults, mask: mask,
 			flags: ( ( flags & 1 ) != 0 ? 8u : 0u ) | ( ( flags & 4 ) != 0 ? 0x100u : 0u ) | ( ( flags & 8 ) != 0 ? 0x10000u : 0u ) | ( ( flags & 16 ) != 0 ? 0x4000u : 0u ) | ( ( flags & 32 ) != 0 ? 0x8000u : 0u )
-				| ( ( flags & 64 ) != 0 ? 0x20u : 0u ) | ( ( flags & 128 ) != 0 ? 0x20000u : 0u ),
+				| ( ( flags & 64 ) != 0 ? 0x20u : 0u ) | ( ( flags & 128 ) != 0 ? 0x20000u : 0u ) | ( ( flags & 256 ) != 0 ? 0x08000000u : 0u ),
 			extras: ( flags & 2 ) != 0 ? 0x80u : 0u, anyCrLfNewline: context, bsrAnyCrLf: context );
 		var deferredFirstLine = mode != 0 && ( flags & 4 ) != 0 && ( flags & 8 ) == 0 && ( ( defaults | mask ) & 1 ) == 0
 			&& !source.Contains( "(*NO_START_OPT)", StringComparison.Ordinal ) && !source.Contains( "(*NO_JIT)", StringComparison.Ordinal );
 		if ( profile < 2 ) {
 			var compile = PcreByteCompiler.Compile( Encoding.UTF8.GetBytes( source ), ByteOptions( profile, flags, context, defaults ) ); Assert.True( compile.IsSuccess, compile.Diagnostic?.ToString() );
 			var result = mode == 0 ? Complete( compile.Pattern!.Match( Encoding.UTF8.GetBytes( subject ), Policy( mask ), start ) ) : compile.Pattern!.MatchPartial( Encoding.UTF8.GetBytes( subject ), (PcrePartialMode)mode, Policy( mask ), start );
-			if ( deferredExpression ) { Assert.Equal( "UnsupportedMatchMode", result.Diagnostic?.Code.ToString() ); Assert.Null( result.Match ); Assert.Null( result.PartialRange ); return native; }
 			if ( native.Kind == "X" ) { Assert.Equal( -34, native.Code ); Assert.Equal( PcreByteDiagnosticCode.InvalidMatchOptions, result.Diagnostic?.Code ); Assert.Null( result.PartialRange ); Assert.Null( result.Match ); return native; }
 			if ( deferredFirstLine || deferredRawDotAll ) { Assert.Equal( PcreByteDiagnosticCode.UnsupportedMatchMode, result.Diagnostic?.Code ); Assert.Null( result.PartialRange ); Assert.Null( result.Match ); return native; }
 			Assert.True( result.IsSuccess, result.Diagnostic?.ToString() ); Assert.Equal( native.CaptureCount, (uint)compile.Pattern.CaptureInfo.CaptureCount );
 			Assert.Equal( (native.Kind, native.Range, native.Captures), (Kind( result.Kind ), Range( result.PartialRange ?? result.Match?.Captures[0] ), result.Match is { } match ? String.Join( ",", match.Captures.Select( value => value is null ? "-" : Range( value ) ) ) : "") );
-			if ( result.Match is { } completed ) { Assert.Null( result.PartialRange ); Assert.Same( compile.Pattern.CaptureInfo, completed.CaptureInfo ); }
+			if ( result.Match is { } completed ) { Assert.Null( result.PartialRange ); Assert.Same( compile.Pattern.CaptureInfo, completed.CaptureInfo ); Assert.Equal( native.Mark, Convert.ToHexString( completed.MarkName.Span ) ); }
 			if ( result.PartialRange is not null ) { Assert.Null( result.Match ); }
 		} else {
 			var compile = PcreWordSequenceCompiler.CompileSequence( source.AsMemory(), WordOptions( profile, flags, context, defaults ) ); Assert.True( compile.IsSuccess, compile.Diagnostic?.ToString() );
 			var result = mode == 0 ? Complete( compile.Pattern!.Match( subject.AsMemory(), Policy( mask ), start ) ) : compile.Pattern!.MatchPartial( subject.AsMemory(), (PcrePartialMode)mode, Policy( mask ), start );
-			if ( deferredExpression ) { Assert.Equal( "UnsupportedMatchMode", result.Diagnostic?.Code.ToString() ); Assert.Null( result.Match ); Assert.Null( result.PartialRange ); return native; }
 			if ( native.Kind == "X" ) { Assert.Equal( -34, native.Code ); Assert.Equal( PcreWordDiagnosticCode.InvalidMatchOptions, result.Diagnostic?.Code ); Assert.Null( result.PartialRange ); Assert.Null( result.Match ); return native; }
 			if ( deferredFirstLine || deferredRawDotAll ) { Assert.Equal( PcreWordDiagnosticCode.UnsupportedMatchMode, result.Diagnostic?.Code ); Assert.Null( result.PartialRange ); Assert.Null( result.Match ); return native; }
 			Assert.True( result.IsSuccess, result.Diagnostic?.ToString() ); Assert.Equal( native.CaptureCount, (uint)compile.Pattern.CaptureInfo.CaptureCount );
 			Assert.Equal( (native.Kind, native.Range, native.Captures), (Kind( result.Kind ), Range( result.PartialRange ?? result.Match?.Captures[0] ), result.Match is { } match ? String.Join( ",", match.Captures.Select( value => value is null ? "-" : Range( value ) ) ) : "") );
-			if ( result.Match is { } completed ) { Assert.Null( result.PartialRange ); Assert.Same( compile.Pattern.CaptureInfo, completed.CaptureInfo ); }
+			if ( result.Match is { } completed ) { Assert.Null( result.PartialRange ); Assert.Same( compile.Pattern.CaptureInfo, completed.CaptureInfo ); Assert.Equal( native.Mark, Convert.ToHexString( Encoding.BigEndianUnicode.GetBytes( completed.MarkName ) ) ); }
 			if ( result.PartialRange is not null ) { Assert.Null( result.Match ); }
 		}
 		return native;
@@ -142,7 +139,7 @@ public sealed class PcreAtomRepeatPartialTests {
 	[Theory]
 	[InlineData( 0 )][InlineData( 1 )][InlineData( 2 )][InlineData( 3 )]
 	public void WorkErrorsAndCancellationDiscardAnyRecordedRepeatFrontier( int profile ) {
-		foreach ( var item in new (string Source, string Subject)[] { (Source: "(a?)*X|a", Subject: "a"), ("(ab){1,3}X|ab", "ab"), ("(*CRLF)a.", "a\r"), ("[ab]*?c|b", "ab") } ) {
+		foreach ( var item in new (string Source, string Subject)[] { (Source: "(a?)*X|a", Subject: "a"), ("(ab){1,3}X|ab", "ab"), ("(*CRLF)a.", "a\r"), ("[ab]*?c|b", "ab"), ("((?[ [a] | [b] ]))+X|ab", "ab"), ("(?[ [a-z] & [aeiou] ])+X|ae", "ae") } ) {
 			foreach ( var mode in new[] { PcrePartialMode.Soft, PcrePartialMode.Hard } ) {
 				var trace = new List<int>();
 				if ( profile < 2 ) {
@@ -203,7 +200,7 @@ public sealed class PcreAtomRepeatPartialTests {
 	[Fact]
 	public void NewGuardsAndUtfDiagnosticsPrecedeSubjectAccessOrFrontiers() {
 		using var bytes = new Unreadable<byte>(); using var words = new Unreadable<char>();
-		foreach ( var source in new[] { "(?s:.{0,2})", "(?[ [a-z] & [aeiou] ])+X", @"\R(?=a)", @"\X(?=b)", "a++(?=b)", "(?>a*(?=b))", "a(?=b)" } ) {
+		foreach ( var source in new[] { "(?s:.{0,2})", "(?[ [a] | ![a] ]){0,2}", @"\R(?=a)", @"\X(?=b)", "a++(?=b)", "(?>a*(?=b))", "a(?=b)" } ) {
 			var b = PcreByteCompiler.Compile( Encoding.UTF8.GetBytes( source ) ).Pattern!; var w = PcreWordSequenceCompiler.CompileSequence( source.AsMemory() ).Pattern!;
 			Assert.Equal( PcreByteDiagnosticCode.UnsupportedMatchMode, b.MatchPartial( bytes.View, PcrePartialMode.Soft ).Diagnostic?.Code ); Assert.Equal( PcreWordDiagnosticCode.UnsupportedMatchMode, w.MatchPartial( words.View, PcrePartialMode.Hard ).Diagnostic?.Code );
 		}

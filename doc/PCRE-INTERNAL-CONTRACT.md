@@ -85,5 +85,6 @@ depth/work diagnostics.
 [Conditions](PCRE-CONDITION-PARTIAL.md), [cuts and marks](PCRE-CUT-MARK-PARTIAL.md)
 and [terminals and script runs](PCRE-TERMINAL-SCRIPT-PARTIAL.md) extend the same
 operation. They require `NoStartOptimize` and interpreter dispatch. The
-[shared admission check](../src/Pcre/PcrePartialAdmission.cs) still excludes
-repeated extended-class expressions, including those inside repeated groups.
+[extended-class operation](PCRE-EXTENDED-CLASS-PARTIAL.md) admits direct
+and grouped repeats. Greedy stars and variable bounded greedy raw repeats
+require interpreter dispatch when native class simplification is uncertain.

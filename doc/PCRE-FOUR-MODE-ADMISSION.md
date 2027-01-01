@@ -425,13 +425,14 @@ searches.
 
 **Completed: finite-regex partial propagation.** The [reviewed operation](PCRE-REGEX-PARTIAL.md) covers literal sequences, capturing/noncapturing groups and ordered alternatives, nullable EOF frontiers and an explicit optimized-FirstLine policy gate, with a separate 192-protocol package gate.
 
-**Completed: ordinary atom/repeat partial propagation.** The [reviewed operation](PCRE-ATOM-REPEAT-PARTIAL.md) covers dot/classes/properties and ordinary greedy/lazy atom/group repeats, with a 256-protocol package gate. Raw bounded greedy ALLANY and quantified-expression decisions remain explicit.
+**Completed: ordinary atom/repeat partial propagation.** The [reviewed operation](PCRE-ATOM-REPEAT-PARTIAL.md) covers dot/classes/properties and ordinary greedy/lazy atom/group repeats, with a 256-protocol package gate. Raw bounded greedy ALLANY retains its interpreter restriction.
 
 Later work added [atomic and cluster partials](PCRE-ATOMIC-CLUSTER-PARTIAL.md),
 [anchors and resets](PCRE-ANCHOR-BOUNDARY-PARTIAL.md),
 [ordinary](PCRE-ASSERTION-PARTIAL.md) and [wider assertions](PCRE-WIDER-ASSERTION-PARTIAL.md),
 [references and calls](PCRE-REFERENCE-CALL-PARTIAL.md),
-[conditions](PCRE-CONDITION-PARTIAL.md), [cuts and marks](PCRE-CUT-MARK-PARTIAL.md)
-and [terminals and script runs](PCRE-TERMINAL-SCRIPT-PARTIAL.md). Each extension
+[conditions](PCRE-CONDITION-PARTIAL.md), [cuts and marks](PCRE-CUT-MARK-PARTIAL.md),
+[terminals and script runs](PCRE-TERMINAL-SCRIPT-PARTIAL.md)
+and [repeated extended classes](PCRE-EXTENDED-CLASS-PARTIAL.md). Each extension
 retains its own limits. The [roadmap](PCRE-ROADMAP-STATUS.md#next-pull-request)
-prioritizes repeated extended classes.
+prioritizes anchored left-context filtering.

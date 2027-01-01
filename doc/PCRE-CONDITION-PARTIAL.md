@@ -27,9 +27,10 @@ The 25-type internal API snapshot, v1 158-source/55-caller profile and 19,808
 frozen native protocols are unchanged.
 
 The subsequent [cut/mark operation](PCRE-CUT-MARK-PARTIAL.md) qualifies cuts
-and marks. ACCEPT/FAIL, script runs and quantified extended-class expressions
-remain deferred in partial calls, including occurrences in unreachable arms or
-predicates. Existing width-specific extension gates remain explicit.
+and marks. [Terminals and script runs](PCRE-TERMINAL-SCRIPT-PARTIAL.md) and
+[extended-class repeats](PCRE-EXTENDED-CLASS-PARTIAL.md) retain their own
+checks, including in unreachable arms and predicates.
+Existing width-specific extension gates remain explicit.
 
 ## EOF and branch selection
 
